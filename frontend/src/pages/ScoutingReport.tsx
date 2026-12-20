@@ -237,11 +237,11 @@ export function ScoutingReport() {
               </div>
             </div>
             <div>
-              <div className="label">Club</div>
+              <div className="label">Current club</div>
               <div style={{ fontSize: 15, fontWeight: 700 }}>{formatClub(identity.club)}</div>
             </div>
             <div>
-              <div className="label">Market value</div>
+              <div className="label">Current market value</div>
               <div className="tabular" style={{ fontSize: 15, fontWeight: 700 }}>
                 {formatMarketValue(identity.marketValueEur)}
               </div>
@@ -299,7 +299,7 @@ export function ScoutingReport() {
         <MetricCard label="Save %" value={formatPct(active.metrics.shotStopping.savePct)} hint="Percentage of shots on target saved in this sample." />
         <MetricCard label="Shots faced" value={formatCount(active.metrics.shotStopping.shotsFaced)} hint="Total shots faced, on target or not." />
         <MetricCard label="Shots saved" value={formatCount(active.metrics.shotStopping.shotsSaved)} hint="Shots stopped by the goalkeeper." />
-        <MetricCard label="Goals conceded" value={formatCount(active.metrics.shotStopping.goalsConceded)} hint="Goals conceded from shots faced." />
+        <MetricCard label={active.source === "fbref" ? "Goals conceded" : "Non-penalty goals conceded"} value={formatCount(active.metrics.shotStopping.goalsConceded)} hint={active.source === "fbref" ? "All goals conceded, penalties included (FBref GA)." : "Goals conceded from open play and set pieces. Penalties are counted separately and left out."} />
         <MetricCard label="Shots faced /90" value={formatRateP90(active.metrics.shotStopping.shotsFacedP90)} hint="Shots faced, normalised to a 90-minute rate." />
       </MetricGroup>
 
@@ -314,7 +314,7 @@ export function ScoutingReport() {
         <MetricCard label="Pass success" value={formatPct(active.metrics.distribution.passSuccessPct)} hint="Percentage of passes completed successfully." />
         <MetricCard label="Total passes" value={formatCount(active.metrics.distribution.totalPasses)} hint="Total passes attempted." />
         <MetricCard label="Avg. pass length" value={formatDistance(active.metrics.distribution.avgPassLength)} hint="Average distance of each pass." />
-        <MetricCard label="Long ball %" value={formatPct(active.metrics.distribution.longBallPct)} hint="Percentage of passes longer than 40 metres." />
+        <MetricCard label="Long ball %" value={formatPct(active.metrics.distribution.longBallPct)} hint="Percentage of passes longer than 40 yards (about 37 m)." />
       </MetricGroup>
 
       {/* BENCHMARK */}

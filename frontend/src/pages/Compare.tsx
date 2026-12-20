@@ -44,7 +44,7 @@ const GROUPS: { title: string; note?: string; metrics: MetricSpec[] }[] = [
       { label: "Save %", get: (r) => r.metrics.shotStopping.savePct, fmt: (v) => formatPct(v) },
       { label: "Shots faced", get: (r) => r.metrics.shotStopping.shotsFaced, fmt: (v) => formatCount(v) },
       { label: "Shots saved", get: (r) => r.metrics.shotStopping.shotsSaved, fmt: (v) => formatCount(v) },
-      { label: "Goals conceded", get: (r) => r.metrics.shotStopping.goalsConceded, fmt: (v) => formatCount(v) },
+      { label: "Goals conceded (StatsBomb: no penalties)", get: (r) => r.metrics.shotStopping.goalsConceded, fmt: (v) => formatCount(v) },
     ],
   },
   {
@@ -67,7 +67,7 @@ const GROUPS: { title: string; note?: string; metrics: MetricSpec[] }[] = [
   {
     title: "Market",
     metrics: [
-      { label: "Market value", get: (r) => r.marketValueEur, fmt: (v) => formatMarketValue(v) },
+      { label: "Current market value", get: (r) => r.marketValueEur, fmt: (v) => formatMarketValue(v) },
       { label: "Minutes", get: (r) => r.minutes, fmt: (v) => formatCount(v) },
     ],
   },

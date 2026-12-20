@@ -22,7 +22,7 @@ type SortKey =
 
 const SORT_OPTIONS: { key: SortKey; label: string; get: (e: PlayerEntity) => number | null }[] = [
   { key: "minutes", label: "Minutes", get: (e) => e.primary.minutes },
-  { key: "marketValue", label: "Market value", get: (e) => e.primary.marketValueEur },
+  { key: "marketValue", label: "Current market value", get: (e) => e.primary.marketValueEur },
   { key: "age", label: "Age", get: (e) => e.primary.age },
   { key: "savePct", label: "Save %", get: (e) => e.primary.metrics.shotStopping.savePct },
   { key: "sweeperActionsP90", label: "Sweeper actions /90", get: (e) => e.primary.metrics.sweeping.sweeperActionsP90 },
@@ -290,7 +290,7 @@ export function Discover() {
                 style={smallInput}
               />
             </Field>
-            <Field label="Max market value (€M)">
+            <Field label="Max current market value (€M)">
               <input
                 type="number"
                 value={filters.maxValue}

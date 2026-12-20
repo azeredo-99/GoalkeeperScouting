@@ -13,7 +13,7 @@ type SortKey = "recent" | "name" | "marketValue" | "minutes" | "priority";
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "recent", label: "Recently added" },
   { key: "name", label: "Name" },
-  { key: "marketValue", label: "Market value" },
+  { key: "marketValue", label: "Current market value" },
   { key: "minutes", label: "Minutes" },
   { key: "priority", label: "Priority" },
 ];

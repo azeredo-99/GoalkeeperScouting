@@ -16,11 +16,11 @@ import pandas as pd
 COLUMN_LABELS = {
     "minutes": "Minutos jogados",
     "sweeper_actions_p90": "Saídas da baliza por jogo",
-    "avg_distance_from_goal": "Distância média a que atua (m)",
+    "avg_distance_from_goal": "Distância média a que atua (jardas)",
     "save_pct": "% de remates defendidos",
     "shots_faced_p90": "Remates sofridos por jogo",
     "pass_success_pct": "% de passes certos",
-    "avg_pass_length": "Comprimento médio do passe (m)",
+    "avg_pass_length": "Comprimento médio do passe (jardas)",
     "long_ball_pct": "% de bola longa",
     "goals_conceded": "Golos sofridos (na amostra)",
     "shots_faced": "Remates sofridos (na amostra)",

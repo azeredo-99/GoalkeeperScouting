@@ -24,7 +24,7 @@ export const formatRateP90 = (v: number | null | undefined, empty = "N/A") =>
   formatMetric(v, 2, "", empty);
 
 export const formatDistance = (v: number | null | undefined, empty = "N/A") =>
-  formatMetric(v, 1, " m", empty);
+  formatMetric(v, 1, " yd", empty);
 
 export function formatMarketValue(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "N/A";

@@ -1,6 +1,8 @@
 # Goalkeeper Scouting 🧤⚽
 
-> A data-driven scouting platform focused entirely on goalkeepers — real event data, real statistical benchmarking, and explainable scouting preferences instead of a black-box rating.
+> A goalkeeper scouting methodology, built on open data — real event data, real statistical benchmarking, and explainable scouting preferences instead of a black-box rating.
+
+> **What this is, and what it isn't.** The data is historical: the large StatsBomb league samples are from 2015/16, and the most recent slice (FBref) is 2024/25, Shot Stopping only. Market value and club are *current* Transfermarkt figures, not values at the time of each season. So this is a demonstration of a scouting workflow and of transparent goalkeeper metrics, not a live recruitment database.
 
 **🔗 Live demo: [goalkeeper-scouting.onrender.com](https://goalkeeper-scouting.onrender.com)** — try *Jan Oblak* or *Manuel Neuer* on the Discover page.
 
@@ -80,7 +82,7 @@ The Data Coverage page shows, per competition/season, how many goalkeepers the s
 
 **[StatsBomb Open Data](https://github.com/statsbomb/open-data)** is the performance source — free, event-level football data (every pass, shot, and goalkeeper action, located on the pitch). Every metric in this project is derived directly from those raw events, not taken pre-calculated from anywhere.
 
-**Transfermarkt** supplies market value, age, and current club — kept deliberately separate from performance data, so a player's market status never leaks into their statistical sample.
+**Transfermarkt** supplies market value, date of birth, and current club — kept deliberately separate from performance data, so a player's market status never leaks into their statistical sample. Age is calculated at the time of each season; market value and club are the *current* figures and are labelled "Current" everywhere in the app.
 
 **FBref (2024/25, Shot Stopping only)** — a bounded exception to the rule above. StatsBomb Open Data has no current-season league coverage, so save %, shots faced, shots saved, and goals conceded for the Premier League, La Liga, Bundesliga, Serie A, and Ligue 1 2024/25 seasons come from a one-time manual export of FBref's own already-aggregated goalkeeping table (209 rows, `source="fbref"` in the database, structurally isolated from StatsBomb — own competition IDs, own coverage rows, never combined in the same peer group or similarity comparison). This is not a running or scheduled scraper: FBref/Sports Reference's Terms of Use prohibit automated collection, so this was a deliberate, one-off, manually-triggered export for a portfolio project rather than a pipeline this repository runs on its own. See [Methodology](#methodology) for what this source can and can't fill in, and [Limitations](#limitations) for why it stops at Shot Stopping.
 
@@ -91,6 +93,10 @@ The Data Coverage page shows, per competition/season, how many goalkeepers the s
 - **Shot Stopping** — save %, shots faced/saved, goals conceded (shots that never forced a save are excluded from the save-% denominator)
 - **Sweeping / Proactivity** — sweeper actions /90, average and max distance from goal for those actions
 - **Distribution** — pass success %, average pass length, long-ball %
+
+**Units:** StatsBomb pitch coordinates are in yards (120 × 80), so every distance in the app (sweeper distance, pass length) is shown in yards; the long-ball threshold is 40 yards (about 37 m).
+
+**Penalties:** StatsBomb goals conceded and save % exclude all penalties (shoot-out and in-game), so the app labels them *non-penalty*. FBref `GA` includes penalties, and the app labels it that way.
 
 Minutes are computed from real lineup/substitution/red-card events, not estimated. A metric with no underlying events is shown as missing, never as `0`. Sample size is always visible next to every stat — the app tells you when a percentage is based on 3 shots vs. 30.
 
@@ -177,6 +183,7 @@ pytest
 
 - **FBref's Advanced Goalkeeping table did not provide the Sweeping/Distribution fields we need for 2024/25 at the time of the export.** It was investigated as the way to fill those fields — the mapping was fully planned, down to the exact FBref column names — but the six target columns (`#OPA`, `#OPA/90`, `AvgDist`, `Att (GK)`, `AvgLen`, `Launch%`) had zero non-null values across all 209 players in all five 2024/25 CSVs, confirmed by inspecting the raw scraped HTML, not assumed from an empty CSV. Implementing the mapping as planned would add code for zero actual data. Left `NULL`, honestly, rather than filled with an approximation — same rule as everywhere else in this project.
 - Player identity currently uses `(player_name, competition_id, season_id)` as the database key, not a stable numeric ID. The most recent audit found zero same-context name collisions, but a name-format mismatch *across* StatsBomb and FBref is confirmed and real: FBref tends to use short/common names ("Alisson"), StatsBomb full legal names ("Alisson Ramsés Becker") — at least 20 such pairs exist in the current dataset, unrecognized as the same person by the app. No fuzzy matching or alias system exists yet.
+- Market value and club are current Transfermarkt values, not historical ones. A 2015/16 sample shows today's value; this is labelled in the UI, but historical valuations are not used yet.
 - Custom Scouting Profiles created in the UI live in browser storage only — server-side Discover matching still supports just the three built-in profiles.
 - Portfolio project — no authentication, no multi-user support. The public demo runs as a single free Render service (Docker: FastAPI serving the React build, data snapshot in SQLite); custom Scouting Profiles and the Shortlist live in your browser only.
 
@@ -194,7 +201,7 @@ pytest
 
 **Guilherme Azeredo** 
 
-[GitHub](https://github.com/azeredo-99) · [LinkedIn](https://www.linkedin.com/in/guilherme-azeredo-a11bb0254/)
+[GitHub](https://github.com/azeredo-99) · [LinkedIn](https://www.linkedin.com/in/azered0/) · [guiazeredo.pt](https://guiazeredo.pt)
 
 ## License / Data Attribution
 

@@ -195,7 +195,7 @@ export function PlayerProfile() {
               </div>
             </div>
             <div>
-              <div className="label">Club</div>
+              <div className="label">Current club</div>
               <div style={{ fontSize: 16, fontWeight: 700 }}>{formatClub(identity.club)}</div>
             </div>
             <div>
@@ -299,9 +299,9 @@ export function PlayerProfile() {
           hint="Shots stopped by the goalkeeper."
         />
         <MetricCard
-          label="Goals conceded"
+          label={active.source === "fbref" ? "Goals conceded" : "Non-penalty goals conceded"}
           value={formatCount(active.metrics.shotStopping.goalsConceded)}
-          hint="Goals conceded from shots faced."
+          hint={active.source === "fbref" ? "All goals conceded, penalties included (FBref GA)." : "Goals conceded from open play and set pieces. Penalties are counted separately and left out."}
         />
         <MetricCard
           label="Shots faced /90"
@@ -352,7 +352,7 @@ export function PlayerProfile() {
         <MetricCard
           label="Long ball %"
           value={formatPct(active.metrics.distribution.longBallPct)}
-          hint="Percentage of passes longer than 40 metres."
+          hint="Percentage of passes longer than 40 yards (about 37 m)."
         />
       </MetricGroup>
 

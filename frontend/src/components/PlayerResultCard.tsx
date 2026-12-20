@@ -91,7 +91,7 @@ export function PlayerResultCard({
         }}
       >
         <div style={{ textAlign: "right" }}>
-          <div className="label">Market value</div>
+          <div className="label">Current market value</div>
           <div className="tabular" style={{ fontWeight: 700 }}>
             {formatMarketValue(primary.marketValueEur)}
           </div>

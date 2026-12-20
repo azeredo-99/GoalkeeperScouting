@@ -64,7 +64,7 @@ def test_format_metric_zero_is_not_confused_with_missing():
         (format_percentage, 66.666667, "66.7%"),
         (format_count, 42.0, "42"),
         (format_rate_p90, 1.234, "1.23"),
-        (format_distance_m, 17.71575, "17.7 m"),
+        (format_distance_m, 17.71575, "17.7 yd"),
     ],
 )
 def test_formatter_wrappers_produce_expected_output(formatter, value, expected):
