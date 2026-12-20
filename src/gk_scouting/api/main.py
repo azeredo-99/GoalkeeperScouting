@@ -38,6 +38,7 @@ from gk_scouting.discovery import (
     search_by_name,
 )
 from gk_scouting.benchmarking import DEFAULT_MIN_MINUTES, build_benchmark
+from gk_scouting.metrics import save_pct_interval
 from gk_scouting.comparison import build_comparison_table
 from gk_scouting.data_coverage import build_coverage
 from gk_scouting.fbref_mapping import FBREF_COMPETITIONS, FBREF_SEASON_ID, FBREF_SEASON_NAME
@@ -146,6 +147,12 @@ def _context_names(competition_id: int, season_id: int) -> tuple:
     return names
 
 
+def _save_pct_range(row):
+    """90% range for save % (see metrics.save_pct_interval), or None."""
+    low, high = save_pct_interval(_clean(row.get("shots_saved")), _clean(row.get("goals_conceded")))
+    return None if low is None else [low, high]
+
+
 def _clean(value):
     """NaN/None -> None para serialização JSON limpa (nunca 0)."""
     if value is None:
@@ -196,6 +203,7 @@ def _metrics_dict(row: pd.Series) -> dict:
     return {
         "shotStopping": {
             "savePct": _clean(row.get("save_pct")),
+            "savePctRange": _save_pct_range(row),
             "shotsFaced": _clean(row.get("shots_faced")),
             "shotsSaved": _clean(row.get("shots_saved")),
             "goalsConceded": _clean(row.get("goals_conceded")),
@@ -460,7 +468,7 @@ def get_player_benchmark(
     player_name: str,
     competition_id: int,
     season_id: int,
-    min_minutes: float = DEFAULT_MIN_MINUTES,
+    min_minutes: float | None = None,
 ):
     performances, _, _ = _state()
     result = build_benchmark(performances, player_name, competition_id, season_id, min_minutes)
@@ -471,6 +479,7 @@ def get_player_benchmark(
         "seasonName": season_name,
         "minimumMinutes": result["minimumMinutes"],
         "totalPeerCount": result["totalPeerCount"],
+        "playerMinutes": result["playerMinutes"],
         "available": result["available"],
         "metrics": [
             {
@@ -571,10 +580,12 @@ def get_data_coverage():
                 "source": r["source"],
                 "totalGoalkeepers": r["total_goalkeepers"],
                 "benchmarkableGoalkeepers": r["benchmarkable_goalkeepers"],
+                "minimumMinutes": r["min_minutes"],
                 "status": r["status"],
             }
         )
 
+    # Default for league seasons; each context carries its own threshold.
     return {"minimumMinutes": DEFAULT_MIN_MINUTES, "contexts": contexts}
 
 

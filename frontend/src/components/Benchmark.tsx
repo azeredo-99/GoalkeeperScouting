@@ -25,6 +25,12 @@ function CoverageLine({ benchmark }: { benchmark: BenchmarkResponse }) {
         {benchmark.totalPeerCount === 1 ? "comparable goalkeeper" : "comparable goalkeepers"} · ≥
         {benchmark.minimumMinutes.toFixed(0)} min
       </div>
+      {benchmark.playerMinutes != null && benchmark.playerMinutes < benchmark.minimumMinutes && (
+        <div style={{ fontSize: 12, color: "var(--color-warning)", marginTop: 4 }}>
+          This sample has {benchmark.playerMinutes.toFixed(0)} minutes, below the {benchmark.minimumMinutes.toFixed(0)} needed
+          to be ranked. Values are shown, percentiles are not.
+        </div>
+      )}
     </div>
   );
 }
@@ -69,6 +75,8 @@ function BenchmarkItem({ metric }: { metric: BenchmarkMetric }) {
 
   if (metric.status === "no_data") {
     percentileText = "No data for this metric in this sample.";
+  } else if (metric.status === "low_sample") {
+    percentileText = "Sample too small to rank";
   } else if (metric.status === "insufficient") {
     percentileText = "Insufficient comparison sample";
   } else {

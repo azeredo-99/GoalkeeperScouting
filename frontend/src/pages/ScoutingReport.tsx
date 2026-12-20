@@ -25,6 +25,7 @@ import {
   formatCount,
   formatDistance,
   formatSigned,
+  formatSaveRange,
   GOALS_PREVENTED_HINT,
   HIGH_BALLS_HINT,
   SWEEPER_NO_SUCCESS_NOTE,
@@ -300,7 +301,7 @@ export function ScoutingReport() {
 
       {/* PERFORMANCE EVIDENCE */}
       <MetricGroup title="Shot Stopping">
-        <MetricCard label="Save %" value={formatPct(active.metrics.shotStopping.savePct)} hint="Percentage of shots on target saved in this sample." />
+        <MetricCard label="Save %" value={formatPct(active.metrics.shotStopping.savePct)} hint={`Percentage of shots on target saved in this sample.${formatSaveRange(active.metrics.shotStopping.savePctRange)}`} />
         <MetricCard label="Shots faced" value={formatCount(active.metrics.shotStopping.shotsFaced)} hint="Total shots faced, on target or not." />
         <MetricCard label="Shots saved" value={formatCount(active.metrics.shotStopping.shotsSaved)} hint="Shots stopped by the goalkeeper." />
         <MetricCard label={active.source === "fbref" ? "Goals conceded" : "Non-penalty goals conceded"} value={formatCount(active.metrics.shotStopping.goalsConceded)} hint={active.source === "fbref" ? "All goals conceded, penalties included (FBref GA)." : "Goals conceded from open play and set pieces. Penalties are counted separately and left out."} />

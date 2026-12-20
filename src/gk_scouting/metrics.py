@@ -1046,6 +1046,30 @@ def sweeper_detail_metrics(gk_events: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def save_pct_interval(saves, goals, z: float = 1.645):
+    """
+    90% Wilson interval for save %, as (low, high) in percent.
+
+    Save % on 20 shots on target is a very rough number: 15/20 = 75% has a
+    90% range of roughly 57-87%. Showing the range next to the value stops
+    a small sample from reading like a precise one. (None, None) when
+    there were no shots on target.
+    """
+    try:
+        saves = float(saves)
+        goals = float(goals)
+    except (TypeError, ValueError):
+        return None, None
+    n = saves + goals
+    if not np.isfinite(n) or n <= 0:
+        return None, None
+    p = saves / n
+    denominator = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denominator
+    half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denominator
+    return float(max(0.0, centre - half) * 100), float(min(1.0, centre + half) * 100)
+
+
 def distribution_metrics(
     gk_passes: pd.DataFrame,
 ) -> pd.DataFrame:

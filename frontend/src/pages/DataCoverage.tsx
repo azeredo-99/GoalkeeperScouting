@@ -81,8 +81,10 @@ export function DataCoverage() {
           </div>
 
           <div style={{ fontSize: 12, color: "var(--color-text-tertiary)", marginBottom: "var(--space-4)" }}>
-            Benchmarkable = goalkeepers with ≥{data.minimumMinutes.toFixed(0)} minutes in that context (the same
-            threshold used by Performance Benchmark).
+            Benchmarkable = goalkeepers who reach the minutes threshold of that context, the same one Performance
+            Benchmark uses: {data.minimumMinutes.toFixed(0)} minutes in a league season, or half the minutes of the
+            most-used keeper in a short competition (a World Cup keeper plays at most 7 matches). Percentiles need at
+            least 8 comparable goalkeepers.
           </div>
           <div className="scroll-x">
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
@@ -107,6 +109,7 @@ export function DataCoverage() {
                     </td>
                     <td className="tabular" style={tdStyle}>
                       {c.benchmarkableGoalkeepers}
+                      <span style={{ color: "var(--color-text-tertiary)", fontSize: 11 }}> (≥{c.minimumMinutes.toFixed(0)} min)</span>
                     </td>
                     <td style={{ ...tdStyle, color: STATUS_COLOR[c.status], fontWeight: 700 }}>
                       {STATUS_LABEL[c.status]}

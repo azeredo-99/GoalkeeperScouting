@@ -1,5 +1,7 @@
 export interface ShotStopping {
   savePct: number | null;
+  // 90% range [low, high] for save %, null without shots on target.
+  savePctRange: [number, number] | null;
   shotsFaced: number | null;
   shotsSaved: number | null;
   goalsConceded: number | null;
@@ -108,12 +110,12 @@ export interface ComparisonResponse {
   players: PerformanceRow[];
 }
 
-export type BenchmarkStatus = "no_data" | "insufficient" | "small" | "normal";
+export type BenchmarkStatus = "no_data" | "low_sample" | "insufficient" | "small" | "normal";
 
 export interface BenchmarkMetric {
   key: string;
   label: string;
-  category: "Shot Stopping" | "Sweeping" | "Distribution";
+  category: "Shot Stopping" | "Sweeping" | "Area" | "Distribution";
   value: number | null;
   percentile: number | null;
   peerCount: number;
@@ -125,6 +127,7 @@ export interface BenchmarkResponse {
   seasonName: string;
   minimumMinutes: number;
   totalPeerCount: number;
+  playerMinutes: number | null;
   available: boolean;
   metrics: BenchmarkMetric[];
 }
@@ -180,6 +183,7 @@ export interface DataCoverageContext {
   source: DataSource;
   totalGoalkeepers: number;
   benchmarkableGoalkeepers: number;
+  minimumMinutes: number;
   status: CoverageStatus;
 }
 

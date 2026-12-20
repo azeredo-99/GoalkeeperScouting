@@ -6,11 +6,11 @@ from gk_scouting.data_coverage import build_coverage
 
 
 def _performances():
-    rows = [{"player_name": f"Strong {i}", "competition_id": 1, "season_id": 2024, "minutes": 900.0, "source": "statsbomb"} for i in range(10)]
-    rows += [{"player_name": f"Partial {i}", "competition_id": 2, "season_id": 2024, "minutes": 900.0, "source": "statsbomb"} for i in range(6)]
+    rows = [{"player_name": f"Strong {i}", "competition_id": 1, "season_id": 2024, "minutes": 900.0, "source": "statsbomb"} for i in range(15)]
+    rows += [{"player_name": f"Partial {i}", "competition_id": 2, "season_id": 2024, "minutes": 900.0, "source": "statsbomb"} for i in range(10)]
     rows += [{"player_name": f"Limited {i}", "competition_id": 3, "season_id": 2024, "minutes": 900.0, "source": "statsbomb"} for i in range(2)]
     rows += [{"player_name": "Below threshold", "competition_id": 4, "season_id": 2024, "minutes": 100.0, "source": "statsbomb"}]
-    rows += [{"player_name": f"FBref {i}", "competition_id": 900001, "season_id": 900001, "minutes": 900.0, "source": "fbref"} for i in range(7)]
+    rows += [{"player_name": f"FBref {i}", "competition_id": 900001, "season_id": 900001, "minutes": 900.0, "source": "fbref"} for i in range(9)]
     return pd.DataFrame(rows)
 
 
@@ -19,21 +19,21 @@ def test_coverage_on_empty_performances_returns_empty_list():
     assert build_coverage(empty) == []
 
 
-def test_status_strong_at_ten_or_more_benchmarkable():
+def test_status_strong_at_fifteen_or_more_benchmarkable():
     rows = build_coverage(_performances(), min_minutes=450)
     strong = next(r for r in rows if r["competition_id"] == 1)
-    assert strong["benchmarkable_goalkeepers"] == 10
+    assert strong["benchmarkable_goalkeepers"] == 15
     assert strong["status"] == "strong"
 
 
-def test_status_partial_between_five_and_nine():
+def test_status_partial_between_eight_and_fourteen():
     rows = build_coverage(_performances(), min_minutes=450)
     partial = next(r for r in rows if r["competition_id"] == 2)
-    assert partial["benchmarkable_goalkeepers"] == 6
+    assert partial["benchmarkable_goalkeepers"] == 10
     assert partial["status"] == "partial"
 
 
-def test_status_limited_between_one_and_four():
+def test_status_limited_between_one_and_seven():
     rows = build_coverage(_performances(), min_minutes=450)
     limited = next(r for r in rows if r["competition_id"] == 3)
     assert limited["benchmarkable_goalkeepers"] == 2
@@ -66,5 +66,15 @@ def test_each_context_reports_its_own_source():
     fbref_row = next(r for r in rows if r["competition_id"] == 900001)
     assert statsbomb_row["source"] == "statsbomb"
     assert fbref_row["source"] == "fbref"
-    assert fbref_row["benchmarkable_goalkeepers"] == 7
+    assert fbref_row["benchmarkable_goalkeepers"] == 9
     assert fbref_row["status"] == "partial"
+
+
+def test_default_threshold_is_per_context():
+    rows = [{"player_name": f"League {i}", "competition_id": 1, "season_id": 1, "minutes": m, "source": "statsbomb"} for i, m in enumerate([3420, 1000, 800])]
+    rows += [{"player_name": f"Cup {i}", "competition_id": 2, "season_id": 1, "minutes": m, "source": "statsbomb"} for i, m in enumerate([690, 400, 300])]
+    out = {r["competition_id"]: r for r in build_coverage(pd.DataFrame(rows))}
+    assert out[1]["min_minutes"] == 900.0
+    assert out[1]["benchmarkable_goalkeepers"] == 2
+    assert out[2]["min_minutes"] == 345.0
+    assert out[2]["benchmarkable_goalkeepers"] == 2

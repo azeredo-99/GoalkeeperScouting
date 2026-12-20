@@ -104,7 +104,7 @@ Minutes are computed from real lineup/substitution/red-card events, not estimate
 
 **FBref rows (2024/25) only ever populate Shot Stopping.** FBref's basic goalkeeping table has no equivalent to sweeper actions, defensive distance, or pass distribution, so those fields are `NULL` for FBref performances — never `0`, never estimated. A same-named metric isn't always the same definition either: StatsBomb's `shots_faced` counts every shot faced (on target or not); FBref's is `SoTA` (Shots on Target Against) only. The UI labels this explicitly on FBref performances rather than reusing the StatsBomb wording. FBref does publish an "Advanced Goalkeeping" table with sweeper/passing metrics, but the six columns this project would need from it (`#OPA`, `#OPA/90`, `AvgDist`, `Att (GK)`, `AvgLen`, `Launch%`) had zero non-null values across all 209 players in all five 2024/25 CSVs — FBref's source table returned those columns empty at the time of the 2024/25 export, confirmed by inspecting the raw scraped HTML cell-by-cell rather than assumed from the CSV alone. Rather than leave those fields unfilled with a guess, they stay `NULL`, exactly as this project's own rule requires: no invented approximation, ever.
 
-**Performance Benchmark** compares a goalkeeper only against peers in the *same competition and season* (≥450 minutes by default) on save %, goals prevented /90, sweeping (incl. outside-box actions /90), high balls stopped % and distribution, using percentile rank with tie handling. **Similarity** uses robust z-scores and a weighted exponential-decay function across six style metrics. **Scouting Match** evaluates one player, in one context, against one profile's preferences — always `matched` / `unmet` / `insufficient_data`, never a combined score presented as fact.
+**Performance Benchmark** compares a goalkeeper only against peers in the *same competition and season* (see the sample rules under [Dataset](#dataset)) on save %, goals prevented /90, sweeping (incl. outside-box actions /90), high balls stopped % and distribution, using percentile rank with tie handling. **Similarity** uses robust z-scores and a weighted exponential-decay function across six style metrics. **Scouting Match** evaluates one player, in one context, against one profile's preferences — always `matched` / `unmet` / `insufficient_data`, never a combined score presented as fact.
 
 ## Tech Stack
 
@@ -120,30 +120,32 @@ Minutes are computed from real lineup/substitution/red-card events, not estimate
 | Goalkeeper-performance rows | **619** (410 StatsBomb + 209 FBref) |
 | Unique players | **480** |
 | Competition/season contexts | **18** (13 StatsBomb + 5 FBref) |
-| Contexts with strong statistical coverage | **9** |
+| Contexts with strong statistical coverage | **12** |
 
-| Competition | Season | Source | Goalkeepers | Benchmarkable (≥450min) | Coverage |
+| Competition | Season | Source | Goalkeepers | Benchmarkable | Coverage |
 |---|---|---|---:|---:|---|
-| Serie A | 2024/2025 | FBref | 47 | 34 | Strong |
-| Ligue 1 | 2015/2016 | StatsBomb | 46 | 33 | Strong |
-| Premier League | 2024/2025 | FBref | 44 | 33 | Strong |
-| La Liga | 2024/2025 | FBref | 45 | 33 | Strong |
-| Premier League | 2015/2016 | StatsBomb | 48 | 32 | Strong |
-| La Liga | 2015/2016 | StatsBomb | 45 | 31 | Strong |
-| 1. Bundesliga | 2024/2025 | FBref | 38 | 29 | Strong |
-| Serie A | 2015/2016 | StatsBomb | 48 | 26 | Strong |
-| Ligue 1 | 2024/2025 | FBref | 35 | 25 | Strong |
-| FIFA World Cup | 2018 | StatsBomb | 41 | 8 | Partial |
-| FIFA World Cup | 2022 | StatsBomb | 41 | 7 | Partial |
-| UEFA Euro | 2024 | StatsBomb | 29 | 7 | Partial |
-| African Cup of Nations | 2023 | StatsBomb | 31 | 7 | Partial |
-| La Liga | 2020/2021 | StatsBomb | 23 | 2 | Limited |
-| Ligue 1 | 2022/2023 | StatsBomb | 25 | 1 | Limited |
-| 1. Bundesliga | 2023/2024 | StatsBomb | 23 | 1 | Limited |
-| Major League Soccer | 2023 | StatsBomb | 8 | 1 | Limited |
-| Champions League | 2018/2019 | StatsBomb | 2 | 0 | Insufficient |
+| Premier League | 2015/2016 | StatsBomb | 48 | 27 (≥900 min) | Strong |
+| Ligue 1 | 2015/2016 | StatsBomb | 46 | 27 (≥900 min) | Strong |
+| Premier League | 2024/2025 | FBref | 44 | 26 (≥900 min) | Strong |
+| La Liga | 2024/2025 | FBref | 45 | 25 (≥900 min) | Strong |
+| Serie A | 2024/2025 | FBref | 47 | 25 (≥900 min) | Strong |
+| La Liga | 2015/2016 | StatsBomb | 45 | 23 (≥900 min) | Strong |
+| Serie A | 2015/2016 | StatsBomb | 48 | 22 (≥900 min) | Strong |
+| Ligue 1 | 2024/2025 | FBref | 35 | 22 (≥900 min) | Strong |
+| 1. Bundesliga | 2024/2025 | FBref | 38 | 21 (≥900 min) | Strong |
+| UEFA Euro | 2024 | StatsBomb | 29 | 16 (≥345 min) | Strong |
+| FIFA World Cup | 2018 | StatsBomb | 41 | 15 (≥345 min) | Strong |
+| FIFA World Cup | 2022 | StatsBomb | 41 | 15 (≥345 min) | Strong |
+| African Cup of Nations | 2023 | StatsBomb | 31 | 13 (≥345 min) | Partial |
+| Ligue 1 | 2022/2023 | StatsBomb | 25 | 1 (≥900 min) | Limited |
+| 1. Bundesliga | 2023/2024 | StatsBomb | 23 | 1 (≥900 min) | Limited |
+| La Liga | 2020/2021 | StatsBomb | 23 | 1 (≥900 min) | Limited |
+| Major League Soccer | 2023 | StatsBomb | 8 | 1 (≥225 min) | Limited |
+| Champions League | 2018/2019 | StatsBomb | 2 | 0 (≥180 min) | Insufficient |
 
-The four StatsBomb "strong" contexts are full **2015/16 season** releases (380 matches for La Liga/Premier League/Serie A, 377 for Ligue 1). The five FBref contexts are full **2024/25 seasons** — a more recent historical slice with large peer groups, but Shot Stopping only (see [Data](#data)/[Methodology](#methodology)).
+**Sample rules.** A goalkeeper is ranked only if both he and his peers reach the context's minutes threshold: **900 minutes** (10 full matches) in a league season; in a short competition, where no keeper can reach 900, **half the minutes of the most-used keeper** (345 at a World Cup); never below 180. A sample under the threshold is shown but never given a percentile. Percentiles need **at least 8** comparable goalkeepers (8–14 is flagged as a small sample). Save % carries a 90% range, so 15 saves out of 20 reads as "75% (57–87%)", not as a precise number. Coverage: Strong ≥15 benchmarkable, Partial 8–14, Limited 1–7.
+
+Four of the StatsBomb "strong" contexts are full **2015/16 season** releases (380 matches for La Liga/Premier League/Serie A, 377 for Ligue 1). The five FBref contexts are full **2024/25 seasons** — a more recent historical slice with large peer groups, but Shot Stopping only (see [Data](#data)/[Methodology](#methodology)).
 
 **Important limitation:** StatsBomb Open Data is a static, historical release — it has no current-season league coverage at all, which is why FBref fills that specific gap. Bundesliga and MLS are capped at what StatsBomb has actually published for those leagues (34 and 6 matches). Champions League Open Data is extremely sparse (one match per season).
 

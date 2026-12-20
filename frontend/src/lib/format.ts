@@ -39,6 +39,11 @@ export const HIGH_BALLS_HINT =
 export const SWEEPER_NO_SUCCESS_NOTE =
   "StatsBomb only records a sweeper action when the keeper wins it (claim or clear), so there is no success rate.";
 
+export function formatSaveRange(range: [number, number] | null | undefined): string {
+  if (!range) return "";
+  return ` 90% range ${range[0].toFixed(0)}–${range[1].toFixed(0)}%.`;
+}
+
 export const formatDistance = (v: number | null | undefined, empty = "N/A") =>
   formatMetric(v, 1, " yd", empty);
 

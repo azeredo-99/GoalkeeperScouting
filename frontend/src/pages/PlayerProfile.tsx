@@ -19,6 +19,7 @@ import {
   formatCount,
   formatDistance,
   formatSigned,
+  formatSaveRange,
   GOALS_PREVENTED_HINT,
   HIGH_BALLS_HINT,
   SWEEPER_NO_SUCCESS_NOTE,
@@ -290,7 +291,7 @@ export function PlayerProfile() {
         <MetricCard
           label="Save %"
           value={formatPct(active.metrics.shotStopping.savePct)}
-          hint="Percentage of shots on target saved in this sample."
+          hint={`Percentage of shots on target saved in this sample.${formatSaveRange(active.metrics.shotStopping.savePctRange)}`}
         />
         <MetricCard
           label="Shots faced"

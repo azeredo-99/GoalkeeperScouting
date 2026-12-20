@@ -12,6 +12,7 @@ import pandas as pd
 import pytest
 
 from gk_scouting.benchmarking import (
+    context_min_minutes,
     build_benchmark,
     peer_pool,
     percentile_rank,
@@ -89,7 +90,7 @@ def _context_with_n_peers(n, target_value=80.0):
     return pd.DataFrame(rows)
 
 
-def test_insufficient_sample_below_five_peers_has_no_percentile():
+def test_insufficient_sample_below_eight_peers_has_no_percentile():
     performances = _context_with_n_peers(4)
     result = build_benchmark(performances, "Target", 1, 2024)
     save_pct = next(m for m in result["metrics"] if m["key"] == "save_pct")
@@ -98,26 +99,59 @@ def test_insufficient_sample_below_five_peers_has_no_percentile():
     assert save_pct["peerCount"] == 4
 
 
-def test_small_sample_between_five_and_nine_peers_still_shows_percentile():
-    performances = _context_with_n_peers(7)
+def test_small_sample_between_eight_and_fourteen_peers_still_shows_percentile():
+    performances = _context_with_n_peers(10)
     result = build_benchmark(performances, "Target", 1, 2024)
     save_pct = next(m for m in result["metrics"] if m["key"] == "save_pct")
     assert save_pct["status"] == "small"
     assert save_pct["percentile"] is not None
-    assert save_pct["peerCount"] == 7
-
-
-def test_normal_sample_at_ten_or_more_peers():
-    performances = _context_with_n_peers(10)
-    result = build_benchmark(performances, "Target", 1, 2024)
-    save_pct = next(m for m in result["metrics"] if m["key"] == "save_pct")
-    assert save_pct["status"] == "normal"
     assert save_pct["peerCount"] == 10
 
 
+def test_seven_peers_is_now_insufficient():
+    performances = _context_with_n_peers(7)
+    result = build_benchmark(performances, "Target", 1, 2024)
+    save_pct = next(m for m in result["metrics"] if m["key"] == "save_pct")
+    assert save_pct["status"] == "insufficient"
+    assert save_pct["percentile"] is None
+
+
+def test_normal_sample_at_fifteen_or_more_peers():
+    performances = _context_with_n_peers(15)
+    result = build_benchmark(performances, "Target", 1, 2024)
+    save_pct = next(m for m in result["metrics"] if m["key"] == "save_pct")
+    assert save_pct["status"] == "normal"
+    assert save_pct["peerCount"] == 15
+
+
 def test_available_flag_reflects_total_peer_pool_size():
-    assert build_benchmark(_context_with_n_peers(4), "Target", 1, 2024)["available"] is False
-    assert build_benchmark(_context_with_n_peers(5), "Target", 1, 2024)["available"] is True
+    assert build_benchmark(_context_with_n_peers(7), "Target", 1, 2024)["available"] is False
+    assert build_benchmark(_context_with_n_peers(8), "Target", 1, 2024)["available"] is True
+
+
+# ===========================================================================
+# build_benchmark -- minutes thresholds
+# ===========================================================================
+
+def test_league_threshold_is_900_minutes():
+    rows = [_row(f"K{i}", 3000 if i == 0 else 1000, save_pct=70.0) for i in range(3)]
+    assert context_min_minutes(pd.DataFrame(rows), 1, 2024) == 900.0
+
+
+def test_short_competition_threshold_is_half_the_max_minutes():
+    rows = [_row(f"K{i}", 690 if i == 0 else 300, save_pct=70.0) for i in range(3)]
+    assert context_min_minutes(pd.DataFrame(rows), 1, 2024) == 345.0
+
+
+def test_player_below_threshold_is_shown_but_never_ranked():
+    rows = [_row("Target", 180, save_pct=100.0)]
+    rows += [_row(f"Peer {i}", 3000, save_pct=60.0 + i) for i in range(20)]
+    result = build_benchmark(pd.DataFrame(rows), "Target", 1, 2024)
+    save_pct = next(m for m in result["metrics"] if m["key"] == "save_pct")
+    assert save_pct["status"] == "low_sample"
+    assert save_pct["value"] == 100.0
+    assert save_pct["percentile"] is None
+    assert result["playerMinutes"] == 180.0
 
 
 # ===========================================================================
@@ -157,3 +191,23 @@ def test_target_not_found_returns_no_data_for_every_metric():
     performances = _context_with_n_peers(7)
     result = build_benchmark(performances, "Unknown Player", 1, 2024)
     assert all(m["status"] == "no_data" for m in result["metrics"])
+
+
+# ===========================================================================
+# save % range
+# ===========================================================================
+
+def test_save_pct_range_is_wide_on_small_samples_and_narrow_on_large():
+    from gk_scouting.metrics import save_pct_interval
+
+    low_small, high_small = save_pct_interval(15, 5)
+    low_large, high_large = save_pct_interval(150, 50)
+    assert low_small < 75 < high_small
+    assert (high_small - low_small) > 2 * (high_large - low_large)
+    assert save_pct_interval(0, 0) == (None, None)
+    assert save_pct_interval(None, 3) == (None, None)
+
+
+def test_threshold_never_drops_below_two_full_matches():
+    rows = [_row(f"K{i}", 90, save_pct=70.0) for i in range(2)]
+    assert context_min_minutes(pd.DataFrame(rows), 1, 2024) == 180.0
