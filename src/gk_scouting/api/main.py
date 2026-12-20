@@ -200,6 +200,9 @@ def _metrics_dict(row: pd.Series) -> dict:
             "shotsSaved": _clean(row.get("shots_saved")),
             "goalsConceded": _clean(row.get("goals_conceded")),
             "shotsFacedP90": _clean(row.get("shots_faced_p90")),
+            "expectedGoalsConceded": _clean(row.get("expected_goals_conceded")),
+            "goalsPrevented": _clean(row.get("goals_prevented")),
+            "goalsPreventedP90": _clean(row.get("goals_prevented_p90")),
         },
         "sweeping": {
             "sweeperActions": _clean(row.get("sweeper_actions")),

@@ -103,6 +103,9 @@ def build_gk_events(events: pd.DataFrame) -> pd.DataFrame:
         "match_id", "player", "player_id", "team", "minute", "second",
         "x", "y", "end_x", "end_y",
         "goalkeeper_type", "goalkeeper_outcome",
+        # Liga cada defesa/golo ao remate respetivo (ver
+        # metrics.xg_faced_metrics).
+        "id", "related_events",
         "goalkeeper_technique", "goalkeeper_body_part", "goalkeeper_position",
         # Presentes apenas quando o dataset abrange varias competicoes/epocas
         # (ver download_extended_data.py). Preservadas aqui para permitir
@@ -135,3 +138,17 @@ def build_gk_passes(events: pd.DataFrame) -> pd.DataFrame:
     ]
     keep_cols = [c for c in keep_cols if c in passes.columns]
     return passes[keep_cols].reset_index(drop=True)
+
+
+def build_shots(events: pd.DataFrame) -> pd.DataFrame:
+    """
+    Shot events with their StatsBomb xG, for metrics.xg_faced_metrics().
+    """
+    shots = events[events["type"] == "Shot"].copy()
+    keep_cols = [
+        "id", "match_id", "team", "player", "period",
+        "shot_statsbomb_xg", "shot_outcome", "shot_type",
+        "competition_id", "season_id",
+    ]
+    keep_cols = [c for c in keep_cols if c in shots.columns]
+    return shots[keep_cols].reset_index(drop=True)

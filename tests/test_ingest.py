@@ -82,6 +82,9 @@ def _real_table():
         context_columns=CONTEXT_COLUMNS,
     )
     table["source"] = "statsbomb"
+    # ingest() stores these as NULL when no Shot events are passed.
+    for column in ("expected_goals_conceded", "goals_prevented", "goals_prevented_p90"):
+        table[column] = float("nan")
     return table
 
 

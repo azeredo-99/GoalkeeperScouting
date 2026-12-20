@@ -67,6 +67,12 @@ class GKPerformance(Base):
     goals_conceded: Mapped[float | None] = mapped_column(Float, nullable=True)
     save_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     shots_faced_p90: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Goals prevented against calibrated StatsBomb xG (see
+    # metrics.xg_faced_metrics). NULL for FBref rows: that export has no
+    # usable xG/PSxG values.
+    expected_goals_conceded: Mapped[float | None] = mapped_column(Float, nullable=True)
+    goals_prevented: Mapped[float | None] = mapped_column(Float, nullable=True)
+    goals_prevented_p90: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     # --- sweeper keeper -----------------------------------------------------
     # Nullable por desenho: um guarda-redes que nunca saiu da baliza não

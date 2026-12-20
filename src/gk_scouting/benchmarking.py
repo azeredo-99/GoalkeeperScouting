@@ -18,6 +18,7 @@ import pandas as pd
 # Profile) -- só as 5 métricas validadas na análise de viabilidade.
 BENCHMARK_METRICS = [
     ("save_pct", "save_pct", "Save %", "Shot Stopping"),
+    ("goals_prevented_p90", "goals_prevented_p90", "Goals prevented /90", "Shot Stopping"),
     ("sweeper_actions_p90", "sweeper_actions_p90", "Actions /90", "Sweeping"),
     ("avg_distance_from_goal", "avg_distance_from_goal", "Avg. distance", "Sweeping"),
     ("pass_success_pct", "pass_success_pct", "Pass success", "Distribution"),
@@ -114,7 +115,13 @@ def build_benchmark(
             if raw is not None and not pd.isna(raw):
                 player_value = float(raw)
 
-        peer_values = [float(v) for v in pool[column].dropna().tolist()]
+        # A column absent from `performances` (e.g. data ingested before
+        # goals prevented existed) is missing data for everyone, never 0.
+        peer_values = (
+            [float(v) for v in pool[column].dropna().tolist()]
+            if column in pool.columns
+            else []
+        )
         peer_count = len(peer_values)
 
         if player_value is None:

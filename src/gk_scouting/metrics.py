@@ -686,6 +686,118 @@ def shot_stopping_metrics(
     ]
 
 
+XG_COLUMNS = (
+    "expected_goals_conceded",
+    "goals_prevented",
+)
+
+
+def xg_faced_metrics(
+    gk_events: pd.DataFrame,
+    shots: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    Expected goals conceded from on-target shots, and goals prevented.
+
+    Each StatsBomb goalkeeper event of type `Shot Saved`, `Shot Saved to
+    Post` or `Goal Conceded` lists the shot it answers in
+    `related_events`. That link is used to read the shot's
+    `shot_statsbomb_xg`. Checked on the World Cup 2022 data: every one of
+    these events links to exactly one shot, and no shot links to two
+    goalkeeper events. The shots are exactly the ones counted in
+    `shot_stopping_metrics`: on target, penalties excluded.
+
+    Calibration. StatsBomb xG is a pre-shot model fitted on all shots.
+    On-target shots score far more often than their pre-shot xG says
+    (on the World Cup 2022 data, almost every goalkeeper came out
+    negative on a raw sum). So the xG of on-target shots is scaled by one
+    factor per call:
+
+        k = goals conceded from on-target shots / their total xG
+
+    computed over all goalkeepers passed in. build_scouting_table() calls
+    this once per competition/season, so k is per context, and
+
+        expected_goals_conceded = k * sum of xG of the shots a keeper faced
+        goals_prevented         = expected_goals_conceded - goals conceded
+
+    goals_prevented is therefore "goals prevented compared with an
+    average goalkeeper in this competition and season": it sums to zero
+    over the context. A positive value is better than average. It still
+    accounts for chance quality, which save % does not. It is not
+    post-shot xG (PSxG): it does not know where in the goal the shot went.
+
+    With no on-target shots, both values are NaN, never 0.
+    `gk_events` needs `player`, `goalkeeper_type` and `related_events`;
+    `shots` needs `id` and `shot_statsbomb_xg`.
+    """
+
+    empty = pd.DataFrame(columns=list(XG_COLUMNS))
+
+    needed = {"player", "goalkeeper_type", "related_events"}
+
+    if (
+        gk_events.empty
+        or shots is None
+        or shots.empty
+        or not needed.issubset(gk_events.columns)
+    ):
+        return empty
+
+    on_target = gk_events[
+        gk_events["goalkeeper_type"].isin(SAVE_TYPES + GOAL_CONCEDED_TYPES)
+    ]
+
+    if on_target.empty:
+        return empty
+
+    xg_by_shot = (
+        shots[["id", "shot_statsbomb_xg"]]
+        .dropna(subset=["id"])
+        .drop_duplicates(subset="id")
+        .set_index("id")["shot_statsbomb_xg"]
+    )
+
+    def _linked_xg(related):
+        if not isinstance(related, (list, tuple, np.ndarray)):
+            return np.nan
+        for event_id in related:
+            if event_id in xg_by_shot.index:
+                return float(xg_by_shot[event_id])
+        return np.nan
+
+    frame = pd.DataFrame(
+        {
+            "player": on_target["player"].to_numpy(),
+            "xg": [_linked_xg(r) for r in on_target["related_events"]],
+            "is_goal": on_target["goalkeeper_type"]
+            .isin(GOAL_CONCEDED_TYPES)
+            .to_numpy(),
+        }
+    )
+
+    linked = frame[frame["xg"].notna()]
+    total_xg = linked["xg"].sum()
+
+    if linked.empty or total_xg <= 0:
+        return empty
+
+    calibration = linked["is_goal"].sum() / total_xg
+
+    grouped = frame.groupby("player", sort=False)
+
+    # min_count=1: a player whose shots have no linked xG gets NaN, not 0.
+    expected = grouped["xg"].sum(min_count=1) * calibration
+    goals = grouped["is_goal"].sum()
+
+    return pd.DataFrame(
+        {
+            "expected_goals_conceded": expected,
+            "goals_prevented": expected - goals,
+        }
+    )
+
+
 def distribution_metrics(
     gk_passes: pd.DataFrame,
 ) -> pd.DataFrame:
@@ -752,7 +864,7 @@ def distribution_metrics(
     )
 
 
-def _finalize_table(minutes, sweeper, shots, dist) -> pd.DataFrame:
+def _finalize_table(minutes, sweeper, shots, dist, xg=None) -> pd.DataFrame:
     """
     Junta as quatro peças de métricas numa única tabela por jogador.
 
@@ -762,15 +874,12 @@ def _finalize_table(minutes, sweeper, shots, dist) -> pd.DataFrame:
     dos p90.
     """
 
-    table = pd.concat(
-        [
-            minutes,
-            sweeper,
-            shots,
-            dist,
-        ],
-        axis=1,
-    )
+    parts = [minutes, sweeper, shots, dist]
+
+    if xg is not None:
+        parts.append(xg)
+
+    table = pd.concat(parts, axis=1)
 
     table.index.name = "player"
 
@@ -783,6 +892,13 @@ def _finalize_table(minutes, sweeper, shots, dist) -> pd.DataFrame:
         ),
         np.nan,
     )
+
+    if "goals_prevented" in table.columns:
+        table["goals_prevented_p90"] = np.where(
+            table["minutes"] > 0,
+            table["goals_prevented"] / table["minutes"] * 90,
+            np.nan,
+        )
 
     table["shots_faced_p90"] = np.where(
         table["minutes"] > 0,
@@ -802,6 +918,7 @@ def build_scouting_table(
     gk_events: pd.DataFrame,
     gk_passes: pd.DataFrame,
     context_columns=None,
+    shots: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """
     Junta todas as métricas numa única tabela por guarda-redes.
@@ -830,6 +947,11 @@ def build_scouting_table(
     degrada-se de forma explícita para o comportamento por omissão --
     NÃO levanta erro, e devolve a mesma tabela de sempre, com índice
     simples por jogador.
+
+    `shots` is optional: the Shot events (`id`, `shot_statsbomb_xg`,
+    `match_id`). When given, the table also has `xg_on_target_faced`,
+    `goals_prevented` and `goals_prevented_p90` (see xg_faced_metrics).
+    Without it, the table is exactly as before.
     """
 
     available_context = [
@@ -841,10 +963,11 @@ def build_scouting_table(
     if not available_context:
         minutes = compute_minutes_played(events, gk_events)
         sweeper = sweeper_keeper_metrics(gk_events)
-        shots = shot_stopping_metrics(gk_events)
+        shots_table = shot_stopping_metrics(gk_events)
         dist = distribution_metrics(gk_passes)
+        xg = xg_faced_metrics(gk_events, shots) if shots is not None else None
 
-        table = _finalize_table(minutes, sweeper, shots, dist)
+        table = _finalize_table(minutes, sweeper, shots_table, dist, xg)
 
         return table.sort_values(
             "minutes",
@@ -880,10 +1003,15 @@ def build_scouting_table(
 
         minutes = compute_minutes_played(events_slice, gk_events_slice)
         sweeper = sweeper_keeper_metrics(gk_events_slice)
-        shots = shot_stopping_metrics(gk_events_slice)
+        shots_table = shot_stopping_metrics(gk_events_slice)
         dist = distribution_metrics(gk_passes_slice)
+        xg = None
 
-        slice_table = _finalize_table(minutes, sweeper, shots, dist)
+        if shots is not None:
+            shots_slice = shots[shots["match_id"].isin(match_ids)]
+            xg = xg_faced_metrics(gk_events_slice, shots_slice)
+
+        slice_table = _finalize_table(minutes, sweeper, shots_table, dist, xg)
 
         if slice_table.empty:
             continue

@@ -4,6 +4,9 @@ export interface ShotStopping {
   shotsSaved: number | null;
   goalsConceded: number | null;
   shotsFacedP90: number | null;
+  expectedGoalsConceded: number | null;
+  goalsPrevented: number | null;
+  goalsPreventedP90: number | null;
 }
 
 export interface Sweeping {

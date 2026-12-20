@@ -147,6 +147,7 @@ def ingest(
     gk_events: pd.DataFrame,
     gk_passes: pd.DataFrame,
     connection: Connection,
+    shots: pd.DataFrame | None = None,
 ) -> int:
     """
     Corre o pipeline completo: métricas -> transformação -> upsert.
@@ -164,7 +165,14 @@ def ingest(
         gk_events,
         gk_passes,
         context_columns=CONTEXT_COLUMNS,
+        shots=shots,
     )
+
+    # Without Shot events there is no xG to read: the goals-prevented
+    # columns are stored as NULL (missing), never 0.
+    for column in ("expected_goals_conceded", "goals_prevented", "goals_prevented_p90"):
+        if column not in table.columns:
+            table[column] = float("nan")
 
     # Todas as linhas produzidas por este pipeline vêm de eventos StatsBomb,
     # nunca de outra fonte -- ver a nota de proveniência em db/models.py.

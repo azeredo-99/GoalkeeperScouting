@@ -23,7 +23,7 @@ from sqlalchemy import create_engine
 
 import _bootstrap  # noqa: F401  (coloca src/ no sys.path)
 
-from gk_scouting.data_loader import build_gk_events, build_gk_passes
+from gk_scouting.data_loader import build_gk_events, build_gk_passes, build_shots
 from gk_scouting.db.config import get_database_url
 from gk_scouting.db.ingest import ingest
 
@@ -47,7 +47,7 @@ def main() -> None:
     engine = create_engine(get_database_url())
 
     with engine.begin() as connection:
-        count = ingest(events, gk_events, gk_passes, connection)
+        count = ingest(events, gk_events, gk_passes, connection, shots=build_shots(events))
 
     print(f"{count} performances upsertadas em gk_performances.")
 

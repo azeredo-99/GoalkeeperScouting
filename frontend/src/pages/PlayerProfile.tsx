@@ -18,6 +18,8 @@ import {
   formatClub,
   formatCount,
   formatDistance,
+  formatSigned,
+  GOALS_PREVENTED_HINT,
   formatMarketValue,
   formatPct,
   formatRateP90,
@@ -307,6 +309,16 @@ export function PlayerProfile() {
           label="Shots faced /90"
           value={formatRateP90(active.metrics.shotStopping.shotsFacedP90)}
           hint="Shots faced, normalised to a 90-minute rate."
+        />
+        <MetricCard
+          label="Goals prevented"
+          value={formatSigned(active.metrics.shotStopping.goalsPrevented, 1)}
+          hint={active.source === "fbref" ? "Not available for FBref samples: the export has no xG values." : GOALS_PREVENTED_HINT}
+        />
+        <MetricCard
+          label="Goals prevented /90"
+          value={formatSigned(active.metrics.shotStopping.goalsPreventedP90)}
+          hint="Goals prevented, normalised to a 90-minute rate."
         />
       </MetricGroup>
 

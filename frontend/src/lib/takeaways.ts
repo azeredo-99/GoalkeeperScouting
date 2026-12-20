@@ -19,6 +19,14 @@ export function buildTakeaways(
   if (active.metrics.shotStopping.savePct != null) {
     takeaways.push(`Saved ${formatPct(active.metrics.shotStopping.savePct)} of shots on target in this sample.`);
   }
+  const prevented = active.metrics.shotStopping.goalsPrevented;
+  if (prevented != null) {
+    takeaways.push(
+      prevented >= 0
+        ? `Conceded ${prevented.toFixed(1)} fewer goals than the chances faced would predict for an average keeper in this league.`
+        : `Conceded ${Math.abs(prevented).toFixed(1)} more goals than the chances faced would predict for an average keeper in this league.`
+    );
+  }
   if (active.metrics.sweeping.sweeperActionsP90 != null) {
     takeaways.push(`Recorded ${formatRateP90(active.metrics.sweeping.sweeperActionsP90)} sweeping actions per 90.`);
   } else {

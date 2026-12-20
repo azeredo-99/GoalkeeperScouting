@@ -36,3 +36,6 @@ Thumbs.db
 
 # Demo pública: SQLite gerado no build a partir de data/demo/gk_performances.csv
 data/demo/*.sqlite
+
+# Downloaded StatsBomb extracts (scripts/compute_xg_faced.py)
+data/cache/

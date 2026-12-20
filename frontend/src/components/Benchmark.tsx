@@ -1,5 +1,5 @@
 import type { BenchmarkMetric, BenchmarkResponse } from "../api/types";
-import { formatDistance, formatPct, formatRateP90 } from "../lib/format";
+import { formatDistance, formatPct, formatRateP90, formatSigned } from "../lib/format";
 import { EmptyState, LoadingState } from "./States";
 
 // O mesmo `benchmark.totalPeerCount`/`available` que já vem do backend --
@@ -34,6 +34,7 @@ function CoverageLine({ benchmark }: { benchmark: BenchmarkResponse }) {
 // reaplicada aqui.
 const VALUE_FORMATTERS: Record<string, (v: number | null) => string> = {
   save_pct: (v) => formatPct(v),
+  goals_prevented_p90: (v) => formatSigned(v),
   sweeper_actions_p90: (v) => formatRateP90(v),
   avg_distance_from_goal: (v) => formatDistance(v),
   pass_success_pct: (v) => formatPct(v),

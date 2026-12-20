@@ -24,6 +24,8 @@ import {
   formatClub,
   formatCount,
   formatDistance,
+  formatSigned,
+  GOALS_PREVENTED_HINT,
   formatMarketValue,
   formatPct,
   formatRateP90,
@@ -301,6 +303,8 @@ export function ScoutingReport() {
         <MetricCard label="Shots saved" value={formatCount(active.metrics.shotStopping.shotsSaved)} hint="Shots stopped by the goalkeeper." />
         <MetricCard label={active.source === "fbref" ? "Goals conceded" : "Non-penalty goals conceded"} value={formatCount(active.metrics.shotStopping.goalsConceded)} hint={active.source === "fbref" ? "All goals conceded, penalties included (FBref GA)." : "Goals conceded from open play and set pieces. Penalties are counted separately and left out."} />
         <MetricCard label="Shots faced /90" value={formatRateP90(active.metrics.shotStopping.shotsFacedP90)} hint="Shots faced, normalised to a 90-minute rate." />
+        <MetricCard label="Goals prevented" value={formatSigned(active.metrics.shotStopping.goalsPrevented, 1)} hint={active.source === "fbref" ? "Not available for FBref samples: the export has no xG values." : GOALS_PREVENTED_HINT} />
+        <MetricCard label="Goals prevented /90" value={formatSigned(active.metrics.shotStopping.goalsPreventedP90)} hint="Goals prevented, normalised to a 90-minute rate." />
       </MetricGroup>
 
       <MetricGroup title="Sweeping" note="Absence of actions is not the same as zero.">

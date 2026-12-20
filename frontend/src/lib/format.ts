@@ -23,6 +23,16 @@ export const formatCount = (v: number | null | undefined, empty = "N/A") =>
 export const formatRateP90 = (v: number | null | undefined, empty = "N/A") =>
   formatMetric(v, 2, "", empty);
 
+// Signed, so "+1.20" reads as better than average and "-0.80" as worse.
+export function formatSigned(value: number | null | undefined, decimals = 2, empty = "N/A"): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return empty;
+  const fixed = value.toFixed(decimals);
+  return value > 0 ? `+${fixed}` : fixed;
+}
+
+export const GOALS_PREVENTED_HINT =
+  "Expected goals from the on-target shots faced (StatsBomb xG, calibrated to this competition and season), minus goals conceded. Positive = fewer goals than an average goalkeeper in this league would concede. Penalties excluded. Not post-shot xG.";
+
 export const formatDistance = (v: number | null | undefined, empty = "N/A") =>
   formatMetric(v, 1, " yd", empty);
 
