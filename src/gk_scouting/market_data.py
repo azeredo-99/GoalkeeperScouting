@@ -1,308 +1,144 @@
+"""
+gk_scouting.market_data
+-----------------------
+
+Transfermarkt market context (current club, market value, date of birth)
+from the public dataset behind transfermarkt-datasets.
+
+The players file is downloaded once to data/transfermarkt_players.csv.gz
+and read from there afterwards. The Docker image downloads it at build
+time, so the demo never fetches it on a cold start.
+"""
+
 import os
 import re
 import urllib.request
-import urllib.error
 
 import pandas as pd
 
-
-# =========================================================
-# CONFIGURAÇÃO
-# =========================================================
 
 TRANSFERMARKT_URL = (
     "https://pub-e682421888d945d684bcae8890b0ec20.r2.dev/"
     "data/players.csv.gz"
 )
 
-# Ficheiro local onde guardamos a base depois do primeiro download
 LOCAL_DATA_DIR = "data"
-LOCAL_PLAYERS_FILE = os.path.join(
-    LOCAL_DATA_DIR,
-    "transfermarkt_players.csv.gz",
-)
+LOCAL_PLAYERS_FILE = os.path.join(LOCAL_DATA_DIR, "transfermarkt_players.csv.gz")
 
-# Timeout máximo para tentar obter os dados externos
 DOWNLOAD_TIMEOUT = 30
 
+# Identify the client honestly instead of posing as a browser.
+HEADERS = {"User-Agent": "goalkeeper-scouting-portfolio/1.0"}
+
+MARKET_COLUMNS = [
+    "player_id",
+    "name",
+    "date_of_birth",
+    "position",
+    "current_club_name",
+    "market_value_in_eur",
+    "highest_market_value_in_eur",
+]
+
 
 # =========================================================
-# DOWNLOAD
+# DOWNLOAD AND LOAD
 # =========================================================
 
-def download_transfermarkt_players():
-    """
-    Descarrega a base Transfermarkt uma única vez.
+def download_transfermarkt_players() -> bool:
+    """Download the players file to LOCAL_PLAYERS_FILE. Returns success."""
 
-    Depois de descarregada, a aplicação passa a utilizar
-    exclusivamente a cópia local.
-    """
-
-    os.makedirs(
-        LOCAL_DATA_DIR,
-        exist_ok=True,
-    )
-
-    print(
-        "A descarregar base Transfermarkt..."
-    )
+    os.makedirs(LOCAL_DATA_DIR, exist_ok=True)
+    print("Downloading Transfermarkt players...")
 
     try:
-
-        request = urllib.request.Request(
-            TRANSFERMARKT_URL,
-            headers={
-                "User-Agent": (
-                    "Mozilla/5.0 "
-                    "(Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 "
-                    "Chrome/151.0 Safari/537.36"
-                )
-            },
-        )
-
-        with urllib.request.urlopen(
-            request,
-            timeout=DOWNLOAD_TIMEOUT,
-        ) as response:
-
-            with open(
-                LOCAL_PLAYERS_FILE,
-                "wb",
-            ) as file:
-
-                while True:
-
-                    chunk = response.read(
-                        1024 * 1024
-                    )
-
-                    if not chunk:
-                        break
-
+        request = urllib.request.Request(TRANSFERMARKT_URL, headers=HEADERS)
+        with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
+            with open(LOCAL_PLAYERS_FILE, "wb") as file:
+                while chunk := response.read(1024 * 1024):
                     file.write(chunk)
-
-        print(
-            "Base Transfermarkt descarregada com sucesso."
-        )
-
-        return True
-
     except Exception as error:
-
-        print(
-            f"Erro ao descarregar Transfermarkt: {error}"
-        )
-
+        print(f"Transfermarkt download failed: {error}")
         return False
 
+    print("Transfermarkt players downloaded.")
+    return True
 
-# =========================================================
-# CARREGAR BASE
-# =========================================================
 
-def load_transfermarkt_players():
+def _read_local_players() -> pd.DataFrame:
+    players = pd.read_csv(LOCAL_PLAYERS_FILE, compression="gzip")
+    print(f"Transfermarkt players loaded: {len(players):,}.")
+    return players
+
+
+def load_transfermarkt_players() -> pd.DataFrame:
     """
-    Carrega a base de jogadores.
-
-    Prioridade:
-
-    1. Ficheiro local
-    2. Download da fonte Transfermarkt
-
-    A aplicação não faz download sempre que arranca.
+    Load the players table: the local copy if there is one, otherwise
+    download it first. Returns an empty DataFrame if both fail.
     """
 
-    # -----------------------------------------------------
-    # BASE LOCAL
-    # -----------------------------------------------------
-
-    if os.path.exists(
-        LOCAL_PLAYERS_FILE
-    ):
-
-        print(
-            "A carregar base Transfermarkt local..."
-        )
-
+    if os.path.exists(LOCAL_PLAYERS_FILE):
         try:
-
-            players = pd.read_csv(
-                LOCAL_PLAYERS_FILE,
-                compression="gzip",
-            )
-
-            print(
-                f"Base carregada: {len(players):,} jogadores."
-            )
-
-            return players
-
+            return _read_local_players()
         except Exception as error:
+            print(f"Could not read the local copy ({error}); downloading again...")
 
-            print(
-                f"Erro a ler base local: {error}"
-            )
-
-            print(
-                "A tentar novo download..."
-            )
-
-    # -----------------------------------------------------
-    # DOWNLOAD
-    # -----------------------------------------------------
-
-    success = download_transfermarkt_players()
-
-    if not success:
-
+    if not download_transfermarkt_players():
         return pd.DataFrame()
-
-    # -----------------------------------------------------
-    # LER FICHEIRO DESCARREGADO
-    # -----------------------------------------------------
 
     try:
-
-        players = pd.read_csv(
-            LOCAL_PLAYERS_FILE,
-            compression="gzip",
-        )
-
-        print(
-            f"Base carregada: {len(players):,} jogadores."
-        )
-
-        return players
-
+        return _read_local_players()
     except Exception as error:
-
-        print(
-            f"Erro ao ler base descarregada: {error}"
-        )
-
+        print(f"Could not read the downloaded file: {error}")
         return pd.DataFrame()
 
 
 # =========================================================
-# GUARDA-REDES
+# GOALKEEPERS
 # =========================================================
 
-def get_goalkeepers():
+def get_goalkeepers() -> pd.DataFrame:
     """
-    Devolve apenas guarda-redes.
-
-    A informação é carregada da cópia local da base
-    Transfermarkt sempre que possível.
+    Goalkeepers only, with MARKET_COLUMNS (missing ones added as None),
+    market values as numbers, most valuable first.
     """
 
     players = load_transfermarkt_players()
-
     if players.empty:
-
         return pd.DataFrame()
 
-    # Garantir que a coluna existe
     if "position" not in players.columns:
-
-        print(
-            "Erro: coluna 'position' não encontrada."
-        )
-
+        print("Transfermarkt data has no 'position' column.")
         return pd.DataFrame()
 
-    # Normalizar posição
-    positions = (
-        players["position"]
-        .fillna("")
-        .astype(str)
-        .str.strip()
-        .str.lower()
-    )
+    positions = players["position"].fillna("").astype(str).str.strip().str.lower()
+    goalkeepers = players[positions == "goalkeeper"].copy()
 
-    goalkeepers = players[
-        positions == "goalkeeper"
-    ].copy()
-
-    # -----------------------------------------------------
-    # Garantir colunas necessárias
-    # -----------------------------------------------------
-
-    required_columns = [
-        "player_id",
-        "name",
-        "date_of_birth",
-        "position",
-        "current_club_name",
-        "market_value_in_eur",
-        "highest_market_value_in_eur",
-    ]
-
-    for column in required_columns:
-
+    for column in MARKET_COLUMNS:
         if column not in goalkeepers.columns:
-
             goalkeepers[column] = None
+    goalkeepers = goalkeepers[MARKET_COLUMNS]
 
-    goalkeepers = goalkeepers[
-        required_columns
-    ]
+    for column in ("market_value_in_eur", "highest_market_value_in_eur"):
+        goalkeepers[column] = pd.to_numeric(goalkeepers[column], errors="coerce")
 
-    # -----------------------------------------------------
-    # Valor de mercado
-    # -----------------------------------------------------
+    goalkeepers = goalkeepers.sort_values(
+        "market_value_in_eur", ascending=False, na_position="last"
+    ).reset_index(drop=True)
 
-    goalkeepers[
-        "market_value_in_eur"
-    ] = pd.to_numeric(
-        goalkeepers[
-            "market_value_in_eur"
-        ],
-        errors="coerce",
-    )
-
-    goalkeepers[
-        "highest_market_value_in_eur"
-    ] = pd.to_numeric(
-        goalkeepers[
-            "highest_market_value_in_eur"
-        ],
-        errors="coerce",
-    )
-
-    # -----------------------------------------------------
-    # Ordenar pelos mais valiosos
-    # -----------------------------------------------------
-
-    goalkeepers = (
-        goalkeepers
-        .sort_values(
-            "market_value_in_eur",
-            ascending=False,
-            na_position="last",
-        )
-        .reset_index(
-            drop=True
-        )
-    )
-
-    print(
-        f"Guarda-redes encontrados: "
-        f"{len(goalkeepers):,}"
-    )
-
+    print(f"Goalkeepers found: {len(goalkeepers):,}")
     return goalkeepers
 
 
 # =========================================================
-# VALOR DE MERCADO
+# MARKET VALUE
 # =========================================================
 
 def format_market_value(value):
     """
-    Formata valores de mercado.
+    Format a market value.
 
-    Exemplos:
+    Examples:
 
         50000000 -> €50.0M
         12500000 -> €12.5M
@@ -343,38 +179,35 @@ def format_market_value(value):
 
 
 # =========================================================
-# IDADE
+# AGE
 # =========================================================
 
 def season_reference_date(season_name: str) -> pd.Timestamp:
     """
-    Uma data de referência para "idade nesta época", extraída do nome
-    da época (ex.: "2015/2016" -> 1 julho 2016; "2018" -> 1 julho 2018).
-    Épocas europeias de clubes atravessam dois anos civis; usa-se o ano
-    em que a época termina, que é onde a maior parte dela é jogada.
-    Épocas de um único ano (torneios, MLS) usam esse ano diretamente.
+    Reference date for "age in this season", taken from the season name
+    (e.g. "2015/2016" -> 1 July 2016; "2018" -> 1 July 2018). European
+    club seasons span two calendar years; the year the season ends is
+    used, since most of it is played then. Single-year seasons
+    (tournaments, MLS) use that year.
 
-    1 de julho é uma convenção deliberada e documentada, não uma data
-    exata de jogo -- os dados estão agregados por competição/época, não
-    por jogo, por isso não existe granularidade mais fina que isto.
+    1 July is a deliberate, documented convention, not an exact match
+    date -- the data is aggregated per competition/season, not per match,
+    so there is nothing finer to use.
     """
     years = re.findall(r"\d{4}", season_name or "")
     if not years:
-        raise ValueError(f"Não foi possível extrair um ano do nome da época: '{season_name}'")
+        raise ValueError(f"Could not read a year from the season name: '{season_name}'")
     return pd.Timestamp(year=int(years[-1]), month=7, day=1)
 
 
 def calculate_age(date_of_birth, as_of: pd.Timestamp | None = None):
     """
-    Idade à data de referência `as_of`.
+    Age on the reference date `as_of`.
 
-    Todos os dados deste projeto são de épocas passadas -- por isso
-    quem chamar isto deve passar `as_of=season_reference_date(...)`
-    com o nome da época em causa. Sem `as_of`, cai em `pd.Timestamp
-    .today()`, o que só faz sentido fora de qualquer contexto de época
-    (ex.: um caso de uso futuro que precise mesmo da idade atual) --
-    nunca a omissão certa para mostrar "idade" ao lado de uma amostra
-    de desempenho histórica.
+    All data in this project is from past seasons, so callers should pass
+    `as_of=season_reference_date(...)` with the season's name. Without
+    `as_of` it falls back to `pd.Timestamp.today()` -- current age -- which
+    is never the right default next to a historical performance sample.
     """
 
     if pd.isna(date_of_birth):

@@ -11,10 +11,9 @@ import {
   useCustomProfiles,
 } from "../lib/customScoutingProfiles";
 
-// Um Scouting Profile é uma predefinição do scout ("o que estou a
-// procurar"), nunca uma classificação objetiva do jogador -- por isso
-// cada cartão diz isso explicitamente, e as preferências nunca se
-// resumem a um único número aqui.
+// A Scouting Profile is the scout's preset ("what I'm looking for"),
+// never an objective rating of the player -- so each card says so, and
+// the preferences are never reduced to a single number here.
 export function ScoutingProfiles() {
   const navigate = useNavigate();
   const [builtIn, setBuiltIn] = useState<ScoutingProfile[] | null>(null);

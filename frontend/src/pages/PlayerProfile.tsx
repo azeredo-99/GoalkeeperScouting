@@ -43,9 +43,8 @@ function radarValues(row: PerformanceRow): number[] {
 export function PlayerProfile() {
   const { player } = useParams<{ player: string }>();
   const navigate = useNavigate();
-  // Perfil ativo em Discover, só a atravessar esta página até ao
-  // Scouting Report -- nunca lido nem usado aqui, ver nota em
-  // goToReport().
+  // Profile active in Discover, only passed through this page to the
+  // Scouting Report -- never read or used here, see goToReport().
   const [searchParams] = useSearchParams();
   const scoutingProfileId = searchParams.get("scouting_profile");
   const [data, setData] = useState<PlayerProfileResponse | null>(null);
@@ -85,12 +84,12 @@ export function PlayerProfile() {
       .finally(() => setBenchmarkLoading(false));
   }, [active?.playerName, active?.competitionId, active?.seasonId]);
 
-  // Preview de Similarity -- independente do contexto selecionado no
-  // Profile: o algoritmo já opera sempre sobre a linha canónica do
-  // jogador (mais minutos), nunca sobre a amostra que o scout está a
-  // ver aqui (ver similarity_engine/`table`). Por isso o pedido só
-  // depende do jogador, não de `active`, e nunca é refeito ao trocar
-  // de contexto -- resultado idêntico, pedido desperdiçado evitado.
+  // Similarity preview -- independent of the context selected on the
+  // Profile: the algorithm always works on the player's canonical row
+  // (most minutes), never on the sample the scout is viewing here (see
+  // similarity_engine/`table`). So the request depends only on the
+  // player, not on `active`, and is never re-sent when the context
+  // changes -- same result, wasted request avoided.
   const [similarPreview, setSimilarPreview] = useState<SimilarityResponse | null>(null);
   const [similarLoading, setSimilarLoading] = useState(false);
 

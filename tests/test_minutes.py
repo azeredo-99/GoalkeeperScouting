@@ -70,7 +70,7 @@ def test_regulation_minute_clamps_to_the_period_start():
 
 
 def test_regulation_minute_rejects_the_shootout_period():
-    with pytest.raises(ValueError, match="nao corresponde a tempo de jogo"):
+    with pytest.raises(ValueError, match="is not playing time"):
         regulation_minute(5, 125)
 
 

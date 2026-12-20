@@ -1,19 +1,20 @@
 """
-API mínima para o frontend React (Fase 6 do roadmap de produto).
+FastAPI app behind the React frontend.
 
-Reutiliza integralmente a lógica já existente -- não recalcula nada:
+Reuses the existing logic -- recalculates nothing:
 
-    load_gk_performances()   -- gk_scouting.db.repository (P7)
+    load_gk_performances()   -- gk_scouting.db.repository
     search_by_name / filter_candidates / enrich_with_market
-                              -- gk_scouting.discovery (Fase 3)
-    build_comparison_table   -- gk_scouting.comparison (Fase 4)
-    build_similarity_rows    -- gk_scouting.similarity_view (Fase 4)
+                              -- gk_scouting.discovery
+    build_comparison_table   -- gk_scouting.comparison
+    build_similarity_rows    -- gk_scouting.similarity_view
+    build_benchmark          -- gk_scouting.benchmarking
     find_similar_goalkeepers / explain_similarity / normalise_dimension_weights
-                              -- gk_scouting.similarity_engine (inalterado)
+                              -- gk_scouting.similarity_engine
 
-Os dados carregam-se uma vez no arranque (mesma estratégia do
-`streamlit_app.py`: `performances` completo + `table` colapsada por
-jogador para o motor de similaridade, que exige índice único).
+Data is loaded once, on first use: the full `performances` plus `table`,
+collapsed to one row per player for the similarity engine, which needs a
+unique index.
 """
 
 import math
@@ -65,14 +66,14 @@ app = FastAPI(title="Goalkeeper Scouting API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # dev local apenas
+    allow_origins=["*"],  # local development only; the demo serves the frontend itself
     allow_methods=["GET"],
     allow_headers=["*"],
 )
 
 
 # ---------------------------------------------------------------------------
-# Dados carregados uma vez -- mesma estratégia de streamlit_app.py
+# Data loaded once
 # ---------------------------------------------------------------------------
 
 @lru_cache(maxsize=1)
@@ -124,13 +125,12 @@ def _competition_names() -> dict:
     """
     (competition_id, season_id) -> (competition_name, season_name).
 
-    Duas fontes, nunca inventadas: o catálogo real do StatsBomb
-    open-data (mesma fonte que download_extended_data.py já usa -- se a
-    chamada de rede falhar, essa parte fica vazia, nunca inventada) e os
-    IDs sintéticos das ligas FBref 2024/25 (`fbref_mapping.
-    FBREF_COMPETITIONS`, mesma constante usada pela ingestão -- nunca
-    duplicada à mão aqui). Sem isto, qualquer linha `source="fbref"`
-    apareceria como "Unnamed competition" no frontend.
+    Two sources, never made up: StatsBomb open-data's real catalogue (the
+    same source download_extended_data.py uses -- if the network call
+    fails, that part stays empty) and the synthetic IDs of the FBref
+    2024/25 leagues (`fbref_mapping.FBREF_COMPETITIONS`, the constant the
+    import uses -- never copied by hand here). Without this, any
+    `source="fbref"` row would show as "Unnamed competition".
     """
     lookup = {
         (competition_id, FBREF_SEASON_ID): (name, FBREF_SEASON_NAME)
@@ -151,10 +151,10 @@ def _competition_names() -> dict:
 @lru_cache(maxsize=1)
 def _season_reference_dates() -> dict:
     """
-    (competition_id, season_id) -> data de referência da época (ver
-    market_data.season_reference_date), para todas as competições
-    conhecidas -- usado por enrich_with_market para que "idade" seja
-    sempre a da época, nunca a idade atual.
+    (competition_id, season_id) -> the season's reference date (see
+    market_data.season_reference_date), for every known competition --
+    used by enrich_with_market so "age" is always the age in that season,
+    never today's age.
     """
     return {
         key: season_reference_date(season_name)
@@ -176,7 +176,7 @@ def _save_pct_range(row):
 
 
 def _clean(value):
-    """NaN/None -> None para serialização JSON limpa (nunca 0)."""
+    """NaN/None -> None for clean JSON (never 0)."""
     if value is None:
         return None
     if isinstance(value, float) and math.isnan(value):
@@ -190,12 +190,11 @@ def _clean(value):
 
 def _identity(player_name: str, market_lookup: dict) -> dict:
     """
-    Identidade ao nível do jogador -- nunca inclui idade. Um jogador
-    pode ter várias linhas de desempenho (competições/épocas
-    diferentes); "idade" só tem significado ligada a UMA dessas épocas
-    (ver calculate_age/season_reference_date), nunca como valor único
-    ao nível do jogador. A idade de cada contexto já vem em
-    `_row_to_dict`.
+    Player-level identity -- never includes age. A player can have several
+    performance rows (different competitions/seasons); "age" only means
+    something tied to ONE of those seasons (see
+    calculate_age/season_reference_date), never as a single player-level
+    value. Each context's age is in `_row_to_dict`.
     """
     market = market_lookup.get(player_name)
     if market is None:
@@ -215,12 +214,11 @@ def _identity(player_name: str, market_lookup: dict) -> dict:
 
 def _metrics_dict(row: pd.Series) -> dict:
     """
-    As mesmas três categorias já usadas em todo o produto (Shot
-    Stopping/Sweeping/Distribution), a partir das colunas que já existem
-    em `row` -- nenhum cálculo novo. Extraído de `_row_to_dict` para ser
-    reutilizado também pela Similarity (Fase Scouting Intelligence), que
-    precisa dos mesmos valores brutos para agrupar a explicação por
-    dimensão sem inventar um sub-score.
+    The three categories used across the product (Shot Stopping/Sweeping/
+    Distribution), from the columns already in `row` -- no new calculation.
+    Split out of `_row_to_dict` so Similarity can reuse it: it needs the
+    same raw values to group its explanation by dimension without
+    inventing a sub-score.
     """
     return {
         "shotStopping": {
@@ -260,11 +258,10 @@ def _metrics_dict(row: pd.Series) -> dict:
 
 def _match_input(row: pd.Series, market_lookup: dict) -> dict:
     """
-    O dict que `scouting_match.match_player_to_profile` espera --
-    exatamente as colunas já calculadas por metrics.py mais idade/valor
-    de mercado do mapa de mercado já existente. Nenhum valor novo,
-    nenhum recálculo. A idade é sempre a da época de `row`
-    (competition_id/season_id), nunca a idade atual -- ver
+    The dict `scouting_match.match_player_to_profile` expects -- the
+    columns computed by metrics.py plus age/market value from the market
+    lookup. No new value, no recalculation. Age is always the one in
+    `row`'s season (competition_id/season_id), never today's -- see
     calculate_age/season_reference_date.
     """
     market = market_lookup.get(row["player_name"] if "player_name" in row else row.name)
@@ -344,10 +341,10 @@ def _row_to_dict(row: pd.Series, market_lookup: dict) -> dict:
         else None,
         "marketValueEur": _clean(market.get("market_value_in_eur")) if market is not None else None,
         "metrics": _metrics_dict(row),
-        # "statsbomb" (eventos) ou "fbref" (estatísticas agregadas,
-        # época 2024/25) -- nunca omitido, para que o frontend possa
-        # sempre mostrar de onde vem uma amostra em vez de apresentar as
-        # duas fontes como indistinguíveis (ver fbref_mapping.py).
+        # "statsbomb" (events) or "fbref" (aggregated statistics, 2024/25)
+        # -- never left out, so the frontend can always show where a sample
+        # comes from instead of presenting both sources as the same (see
+        # fbref_mapping.py).
         "source": row.get("source", "statsbomb"),
         # The name this source uses, when it differs from the display name
         # (e.g. StatsBomb's "David de Gea Quintana" for "David de Gea").
@@ -361,7 +358,7 @@ def _row_to_dict(row: pd.Series, market_lookup: dict) -> dict:
 
 @app.get("/api/competitions")
 def get_competitions():
-    """Competições realmente presentes nos dados, com nome real (nunca o id)."""
+    """Competitions actually present in the data, by real name (never the id)."""
     performances, _, _ = _state()
     names_by_competition: dict[int, str] = {}
     for (competition_id, _season_id), (competition_name, _season_name) in _competition_names().items():
@@ -377,7 +374,7 @@ def get_competitions():
 
 @app.get("/api/seasons")
 def get_seasons(competition_id: int | None = None):
-    """Épocas realmente presentes (restritas à competição, se indicada), com nome real."""
+    """Seasons actually present (limited to the competition, if given), by real name."""
     performances, _, _ = _state()
     season_ids = available_seasons(performances, competition_id)
 
@@ -435,14 +432,14 @@ def discover_players(
         min_long_ball_pct=min_long_ball_pct,
     )
 
-    # Scouting Match é opt-in e nunca substitui os resultados nem a
-    # ordenação por omissão -- só anexa `scoutingMatch` a cada linha
-    # quando um perfil válido é pedido explicitamente. `custom_profile`
-    # (definição inline enviada pelo frontend a partir do localStorage do
-    # scout -- ver customScoutingProfiles.ts) tem prioridade sobre
-    # `scouting_profile_id` quando ambos chegam. Um perfil inválido ou
-    # desconhecido é sempre um erro explícito (400/404) -- nunca um
-    # resultado sem perfil aplicado a passar por "nenhum perfil pedido".
+    # Scouting Match is opt-in and never replaces the default results or
+    # order -- it only attaches `scoutingMatch` to each row when a valid
+    # profile is requested explicitly. `custom_profile` (inline definition
+    # the frontend sends from the scout's localStorage -- see
+    # customScoutingProfiles.ts) takes priority over `scouting_profile_id`
+    # when both arrive. An invalid or unknown profile is always an explicit
+    # error (400/404) -- never a result without the profile passed off as
+    # "no profile requested".
     if custom_profile:
         try:
             profile = parse_custom_profile(custom_profile)
@@ -527,7 +524,7 @@ def get_player_benchmark(
 
 @app.get("/api/scouting-profiles")
 def list_scouting_profiles():
-    """Perfis de scouting predefinidos -- predefinições do scout, não classificações objetivas."""
+    """Built-in scouting profiles -- the scout's presets, not objective ratings."""
     return {"profiles": [_profile_dict(p) for p in DEFAULT_PROFILES]}
 
 
@@ -548,11 +545,11 @@ def get_scouting_match(
     custom_profile: str | None = None,
 ):
     """
-    PLAYER × PROFILE × CONTEXT -- nunca um valor armazenado ou
-    independente de perfil/contexto. Reavaliado a cada pedido a partir
-    dos dados já existentes. `custom_profile` (definição inline, ver
-    customScoutingProfiles.ts no frontend) tem prioridade sobre
-    `profile_id` -- mesma regra e o mesmo parser de discover_players.
+    PLAYER × PROFILE × CONTEXT -- never a stored value or one independent
+    of profile/context. Re-evaluated on each request from the existing
+    data. `custom_profile` (inline definition, see
+    customScoutingProfiles.ts in the frontend) takes priority over
+    `profile_id` -- same rule and same parser as discover_players.
     """
     performances, _, market_lookup = _state()
 
@@ -587,8 +584,8 @@ def get_scouting_match(
 @app.get("/api/data-coverage")
 def get_data_coverage():
     """
-    Visão interna de cobertura por competição/época -- nunca um número
-    inventado, só o que já está em `gk_performances`.
+    Internal coverage view per competition/season -- never a made-up
+    number, only what is already in `gk_performances`.
     """
     performances, _, _ = _state()
     rows = build_coverage(performances)
@@ -679,8 +676,8 @@ def get_similarity(
             },
         )
     except ValueError as exc:
-        # A mensagem do motor é interna (e em português); o frontend mostra
-        # `detail` diretamente, por isso aqui devolve-se texto para o scout.
+        # The engine's message is internal; the frontend shows `detail`
+        # as is, so a message written for the scout is returned instead.
         raise HTTPException(
             status_code=400,
             detail=(
@@ -703,12 +700,11 @@ def get_similarity(
         competition_id = int(r["competition_id"])
         season_id = int(r["season_id"])
         competition_name, season_name = _context_names(competition_id, season_id)
-        # `r["player_name"]` está garantidamente em `table` -- é um dos
-        # candidatos devolvidos por `find_similar_goalkeepers`, que só
-        # opera sobre linhas já presentes em `table`. Os valores brutos
-        # (save_pct, sweeper_actions_p90, ...) são exatamente os que o
-        # algoritmo usou -- só reaproveitados para apresentação, nunca
-        # recalculados.
+        # `r["player_name"]` is guaranteed to be in `table` -- it is one of
+        # the candidates returned by `find_similar_goalkeepers`, which only
+        # works on rows in `table`. The raw values (save_pct,
+        # sweeper_actions_p90, ...) are exactly those the algorithm used --
+        # reused for display, never recalculated.
         candidate_metrics = _metrics_dict(table.loc[r["player_name"]])
         return {
             "rank": r["rank"],
@@ -739,20 +735,20 @@ def get_similarity(
 
 
 # ---------------------------------------------------------------------------
-# Deploy (demo pública): health check, aquecimento e frontend estático
+# Deploy (public demo): health check, warm-up and static frontend
 # ---------------------------------------------------------------------------
 
 @app.get("/api/health")
 def health():
-    """Resposta barata para o health check do Render e para o keep-alive."""
+    """Cheap response for Render's health check and the keep-alive."""
     return {"status": "ok"}
 
 
 @app.on_event("startup")
 def _warm_up():
-    # Carrega dados + base Transfermarkt no arranque, para que o primeiro
-    # visitante depois de um cold start não pague esse custo sozinho. Uma
-    # falha aqui não impede o arranque -- o pedido seguinte tenta de novo.
+    # Loads the data + Transfermarkt table at startup, so the first visitor
+    # after a cold start does not pay that cost alone. A failure here does
+    # not stop the startup -- the next request tries again.
     try:
         _state()
         _competition_names()
@@ -760,9 +756,9 @@ def _warm_up():
         print(f"Aquecimento falhou (tenta-se no primeiro pedido): {exc}")
 
 
-# Em produção (imagem Docker) o build do React fica em FRONTEND_DIST e é
-# servido pela própria API: um único serviço, um único URL, sem CORS.
-# Localmente a variável não existe e o frontend continua a correr no Vite.
+# In production (Docker image) the React build is in FRONTEND_DIST and is
+# served by the API itself: one service, one URL, no CORS. Locally the
+# variable is not set and the frontend keeps running on Vite.
 _FRONTEND_DIST = os.environ.get("FRONTEND_DIST")
 
 if _FRONTEND_DIST and os.path.isdir(_FRONTEND_DIST):
@@ -774,8 +770,8 @@ if _FRONTEND_DIST and os.path.isdir(_FRONTEND_DIST):
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
-        # Ficheiros da raiz do build (favicon, icons...) servidos tal como
-        # estão; qualquer outra rota é do React Router -> index.html.
+        # Files at the build root (favicon, icons...) are served as they
+        # are; any other route belongs to React Router -> index.html.
         if full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not found")
         candidate = os.path.join(_FRONTEND_DIST, full_path)

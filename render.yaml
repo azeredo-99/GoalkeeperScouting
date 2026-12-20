@@ -1,13 +1,13 @@
-# Render Blueprint -- demo pública num único serviço gratuito.
+# Render Blueprint -- public demo as a single free service.
 #
-# "New +" -> "Blueprint" no dashboard do Render, apontado a este
-# repositório. A imagem (Dockerfile) compila o frontend React e serve-o a
-# partir da própria API FastAPI, com os dados de data/demo/ convertidos
-# para SQLite no build: sem base de dados gerida, sem segredos, sem CORS.
+# "New +" -> "Blueprint" in the Render dashboard, pointed at this
+# repository. The image (Dockerfile) builds the React frontend and serves
+# it from the FastAPI API itself, with the data in data/demo/ converted to
+# SQLite at build time: no managed database, no secrets, no CORS.
 #
-# O plano gratuito adormece após ~15 min sem pedidos; o workflow
-# .github/workflows/keepalive.yml faz um ping periódico (define a variável
-# de repositório DEMO_URL com o URL público do serviço).
+# The free plan sleeps after ~15 min without requests; the workflow
+# .github/workflows/keepalive.yml pings it regularly (set the repository
+# variable DEMO_URL to the service's public URL).
 services:
   - type: web
     name: goalkeeper-scouting

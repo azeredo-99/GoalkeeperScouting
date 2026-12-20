@@ -1,10 +1,9 @@
 """
-Ambiente de execução do Alembic.
+Alembic runtime environment.
 
-`DATABASE_URL` tem de estar exportada no ambiente que corre o Alembic
-(não é lida automaticamente de `.env` -- não foi adicionada nenhuma
-dependência nova só para isso). Ver o `.env.example` e a nota de
-validação desta fase para o comando exato de exportação.
+`DATABASE_URL` must be exported in the environment that runs Alembic
+(it is not read from `.env` automatically -- no dependency was added just
+for that). See `.env.example` for the export command.
 """
 
 import sys
@@ -26,18 +25,18 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Metadata usada pelo `--autogenerate` em futuras migrações. A migration
-# inicial desta fase (versions/0001_create_gk_performances.py) foi escrita
-# à mão, não gerada automaticamente -- mas manter isto configurado desde
-# já evita reescrever env.py quando a próxima tabela for adicionada.
+# Metadata used by `--autogenerate` in future migrations. The first
+# migration (versions/0001_create_gk_performances.py) was written by hand,
+# not generated -- but keeping this configured avoids rewriting env.py
+# when the next table is added.
 target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
     """
-    Gera o SQL das migrações sem ligar a uma base de dados real.
+    Generate the migration SQL without connecting to a real database.
 
-    É o modo usado para validar esta fase sem Docker/Postgres disponíveis:
+    Useful to check migrations without Docker/Postgres:
         alembic upgrade head --sql
     """
     context.configure(
@@ -52,7 +51,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    """Liga-se a uma base de dados real e aplica as migrações."""
+    """Connect to a real database and apply the migrations."""
     configuration = config.get_section(config.config_ini_section) or {}
     configuration["sqlalchemy.url"] = get_database_url()
 

@@ -26,10 +26,9 @@ export function Similar() {
     setError(null);
     getSimilarity(player, weights)
       .then(setData)
-      // A página de Similarity só falha por falta de comparáveis (jogador
-      // sem minutos suficientes, sem métricas, etc.) -- nunca mostramos o
-      // texto bruto do backend aqui (pode incluir mensagens internas em
-      // português vindas de similarity_engine).
+      // The Similarity page only fails for lack of comparable players (not
+      // enough minutes, no metrics, etc.) -- the raw backend text is never
+      // shown here.
       .catch(() => setError(NO_COMPARABLES_MESSAGE))
       .finally(() => setLoading(false));
   }

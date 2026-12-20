@@ -4,9 +4,9 @@ interface Series {
   values: number[]; // raw metric values, same order as `labels`
 }
 
-// Normalização min-max só para desenho do polígono (mesma técnica de
-// visuals.plot_radar) -- não é um recálculo de métrica, é só a projeção
-// no eixo 0-1 do gráfico.
+// Min-max scaling only to draw the polygon (same technique as
+// visuals.plot_radar) -- not a metric recalculation, only the projection
+// onto the chart's 0-1 axis.
 function normalizeAxis(values: number[]): number[] {
   const finite = values.filter((v) => Number.isFinite(v));
   if (finite.length === 0) return values.map(() => 0);

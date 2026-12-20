@@ -9,10 +9,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Sem `lfs: true` de propósito: o dataset em Git LFS tem 286 MB, os
-      # testes não precisam dele e descarregá-lo em cada execução gastaria a
-      # quota de largura de banda LFS. O único teste que o usa deteta o
-      # ficheiro-ponteiro e faz skip.
+      # No `lfs: true` on purpose: the tests do not need the large event
+      # files, and downloading LFS objects on every run would use up the
+      # LFS bandwidth quota. The one test that reads the WC2022 event cache
+      # skips itself when the file is missing.
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5

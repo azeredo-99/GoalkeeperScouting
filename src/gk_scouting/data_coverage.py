@@ -1,13 +1,12 @@
 """
-Data Coverage -- visão interna/administrativa de quanto o sistema
-"sabe" por competição/época, a partir exclusivamente dos dados já em
-`gk_performances`. Não é uma página voltada para o utilizador final,
-não inventa nenhum número: cada contagem vem diretamente do DataFrame
-já carregado (a mesma fonte que `discovery.py`/`benchmarking.py` usam).
+Data Coverage -- an internal view of how much the system "knows" per
+competition/season, built only from the data already in
+`gk_performances`. Not an end-user page and it invents no number: each
+count comes straight from the loaded DataFrame (the same source
+`discovery.py`/`benchmarking.py` use).
 
-Os limiares de status reutilizam exatamente os mesmos cortes já
-validados em `benchmarking._tier` (MIN_PEERS e NORMAL_PEERS pares
-comparáveis) -- não são uma escala nova inventada para esta página.
+The status thresholds reuse the cut-offs in `benchmarking` (MIN_PEERS and
+NORMAL_PEERS comparable peers) -- not a new scale made up for this page.
 """
 
 import pandas as pd
@@ -27,10 +26,10 @@ def _status(benchmarkable: int) -> str:
 
 def build_coverage(performances: pd.DataFrame, min_minutes: float | None = None) -> list[dict]:
     """
-    Uma linha por (competition_id, season_id) realmente presente nos
-    dados: total de guarda-redes com performance nesse contexto, e
-    quantos atingem `min_minutes` (o mesmo limiar usado pelo Benchmark)
-    -- ou seja, quantos formariam um peer pool utilizável.
+    One row per (competition_id, season_id) actually present in the data:
+    total goalkeepers with a performance in that context, and how many
+    reach the context's minimum minutes (the same threshold the Benchmark
+    uses) -- that is, how many would form a usable peer pool.
     """
     if performances.empty:
         return []
@@ -42,12 +41,11 @@ def build_coverage(performances: pd.DataFrame, min_minutes: float | None = None)
         # benchmarking.context_min_minutes) unless one is forced.
         threshold = min_minutes if min_minutes is not None else min_minutes_for(group["minutes"])
         benchmarkable = int((group["minutes"] >= threshold).sum())
-        # Um contexto (competition_id, season_id) é sempre inteiramente
-        # de uma só fonte -- os IDs sintéticos FBref nunca coincidem com
-        # IDs StatsBomb (ver fbref_mapping.py). `source` reflete isso,
-        # nunca inventa nada: se por alguma razão futura um contexto
-        # tivesse as duas fontes, isto mostraria a primeira encontrada,
-        # o que seria um sinal de que a garantia de não-mistura falhou.
+        # A context (competition_id, season_id) always comes entirely from
+        # one source -- the synthetic FBref IDs never clash with StatsBomb
+        # IDs (see fbref_mapping.py). `source` reflects that: if a context
+        # ever had both sources, this would show the first one found,
+        # which would mean the no-mixing guarantee had failed.
         rows.append(
             {
                 "competition_id": int(competition_id),

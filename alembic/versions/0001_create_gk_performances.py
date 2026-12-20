@@ -4,10 +4,10 @@ Revision ID: 0001
 Revises:
 Create Date: 2026-08-20
 
-Cria a tabela gk_performances, mapeando o output confirmado de
+Creates the gk_performances table, mapping the output of
 build_scouting_table(events, gk_events, gk_passes, context_columns=CONTEXT_COLUMNS)
-(ver gk_scouting.db.models.GKPerformance para a justificação de cada
-coluna e a decisão pendente sobre player_name vs. player_id).
+(see gk_scouting.db.models.GKPerformance for the reason behind each
+column).
 """
 
 from typing import Sequence, Union

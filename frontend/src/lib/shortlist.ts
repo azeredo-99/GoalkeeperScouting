@@ -1,17 +1,15 @@
 import { useSyncExternalStore } from "react";
 
-// O shortlist representa o GUARDA-REDES, não uma linha de performance --
-// um jogador com várias competições/épocas continua a aparecer uma
-// única vez (ver lib/players.groupByPlayer, o mesmo princípio usado no
-// Discovery). O contexto guardado é só a amostra "atual" para
-// apresentação; identidade == playerName.
+// The shortlist holds the GOALKEEPER, not a performance row -- a player
+// with several competitions/seasons still appears once (see
+// lib/players.groupByPlayer, the same rule as in Discover). The stored
+// context is only the "current" sample for display; identity == playerName.
 //
-// Persistência local (localStorage) por desenho -- esta fase é
-// deliberadamente client-side. A forma dos dados foi escolhida para
-// poder vir a ser espelhada num endpoint de backend mais tarde sem
-// alterar a forma como o resto da app consome o shortlist (só a
-// implementação de leitura/escrita mudaria). Nunca guarda métricas --
-// isso continua a vir sempre da API, nunca duplicado aqui.
+// Local persistence (localStorage) by design -- this part is deliberately
+// client-side. The data shape was chosen so it can later be mirrored by a
+// backend endpoint without changing how the rest of the app uses the
+// shortlist (only the read/write code would change). Never stores
+// metrics -- those always come from the API, never duplicated here.
 export type Priority = "normal" | "high" | "priority";
 export type ScoutingStatus = "watch" | "reviewing" | "target" | "passed";
 
@@ -40,9 +38,9 @@ export interface ShortlistEntry {
 
 const STORAGE_KEY = "gk-scouting.shortlist.v1";
 
-// v1 original só tinha {playerName, competitionId, seasonId}. Ler dados
-// antigos e completar os campos novos com valores neutros por omissão --
-// nunca descarta um jogador só porque foi guardado antes desta fase.
+// The original v1 only had {playerName, competitionId, seasonId}. Read old
+// data and fill the new fields with neutral defaults -- never drop a
+// player just because they were saved before these fields existed.
 function migrateEntry(raw: unknown): ShortlistEntry | null {
   if (!raw || typeof raw !== "object") return null;
   const e = raw as Record<string, unknown>;
@@ -87,8 +85,8 @@ function persist() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
   } catch {
-    // localStorage indisponível (modo privado, quota excedida, etc.) --
-    // o shortlist simplesmente não sobrevive a um refresh; não é fatal.
+    // localStorage unavailable (private mode, quota exceeded, etc.) -- the
+    // shortlist just doesn't survive a refresh; not fatal.
   }
 }
 

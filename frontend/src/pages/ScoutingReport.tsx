@@ -46,12 +46,12 @@ function radarValues(row: PerformanceRow): number[] {
   ];
 }
 
-// Ficha de scouting -- uma composição das capacidades já existentes
-// (Player Profile, Benchmark, Similarity, Shortlist), nunca uma
-// arquitetura nova. Relativa a UM performance context específico,
-// nunca uma média entre seasons -- por isso não há seletor de contexto
-// aqui: o contexto vem da query string (preservado a partir do Profile)
-// e, na falta dela, cai para a amostra de mais minutos.
+// Scouting report -- built from existing features (Player Profile,
+// Benchmark, Similarity, Shortlist), not a new architecture. Tied to ONE
+// performance context, never an average across seasons -- so there is no
+// context selector here: the context comes from the query string (kept
+// from the Profile) and, without it, falls back to the sample with the
+// most minutes.
 export function ScoutingReport() {
   const { player } = useParams<{ player: string }>();
   const [searchParams] = useSearchParams();
@@ -112,16 +112,15 @@ export function ScoutingReport() {
   const shortlist = useShortlist();
   const shortlistEntry = data ? shortlist.find((e) => e.playerName === data.identity.playerName) : undefined;
 
-  // Contexto de scouting opcional, vindo só da query string (ex.:
-  // /report/Foo?scouting_profile=high-line-sweeper), nunca de um campo
-  // gravado no jogador -- PLAYER × PROFILE × CONTEXT também aqui.
+  // Optional scouting context, only from the query string (e.g.
+  // /report/Foo?scouting_profile=high-line-sweeper), never from a field
+  // stored on the player -- PLAYER × PROFILE × CONTEXT here too.
   const scoutingProfileId = searchParams.get("scouting_profile");
   const [scoutingMatch, setScoutingMatch] = useState<ScoutingMatch | null>(null);
 
-  // O id na URL pode ser um predefinido (backend, ver get_profile) ou
-  // um perfil custom do scout (localStorage) -- resolvido aqui, tal
-  // como em Discover.tsx, para saber se enviamos só o id ou a
-  // definição completa.
+  // The id in the URL can be a built-in profile (backend, see get_profile)
+  // or a custom one (localStorage) -- resolved here, as in Discover.tsx, to
+  // know whether to send just the id or the full definition.
   const customProfiles = useCustomProfiles();
   const customProfile = useMemo(
     () => customProfiles.find((p) => p.id === scoutingProfileId) ?? undefined,
@@ -483,9 +482,9 @@ function evidenceValue(e: MatchEvaluation): string {
   return range ? `${value} (${range})` : value;
 }
 
-// Perguntas geradas por template determinístico a partir dos próprios
-// dados da avaliação -- nunca prosa gerada por IA. Cada frase é
-// diretamente rastreável ao valor/threshold devolvido pelo backend.
+// Questions built from a fixed template using the evaluation's own data --
+// never AI-generated prose. Each sentence traces directly to a value or
+// threshold returned by the backend.
 function questionFor(e: MatchEvaluation): string {
   if (e.status === "insufficient_data") {
     return `${e.label}: no data available for this player in this context — worth investigating directly.`;

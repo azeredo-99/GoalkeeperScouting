@@ -1,7 +1,7 @@
-# Imagem única da demo pública: build do React + API FastAPI que o serve.
-# Um só serviço (Render), um só URL, sem base de dados gerida -- os dados
-# vêm do snapshot data/demo/gk_performances.csv convertido para SQLite no
-# build (ver scripts/build_demo_db.py).
+# Single image for the public demo: the React build plus the FastAPI API
+# that serves it. One service (Render), one URL, no managed database -- the
+# data comes from the snapshot data/demo/gk_performances.csv, converted to
+# SQLite at build time (see scripts/build_demo_db.py).
 
 # --- 1. Frontend --------------------------------------------------------
 FROM node:22-slim AS frontend
@@ -9,7 +9,7 @@ WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
-# URL vazio = pedidos relativos (/api/...) ao mesmo domínio que serve a app.
+# Empty URL = relative requests (/api/...) to the same host that serves the app.
 ENV VITE_API_URL=""
 RUN npm run build
 
@@ -29,7 +29,7 @@ COPY scripts/ ./scripts/
 COPY data/demo/ ./data/demo/
 RUN python scripts/build_demo_db.py
 
-# Base Transfermarkt descarregada no build (e não em cada cold start).
+# Transfermarkt data downloaded at build time (not on every cold start).
 RUN python -c "import sys; sys.path.insert(0, 'src'); from gk_scouting.market_data import load_transfermarkt_players as f; assert len(f()) > 0"
 
 COPY --from=frontend /frontend/dist ./frontend_dist

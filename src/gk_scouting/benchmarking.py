@@ -1,21 +1,21 @@
 """
-Funções puras para o Performance Benchmark do Player Profile (v1).
+Pure functions for the Player Profile's Performance Benchmark.
 
-Responde a uma pergunta contextual: "como é que este guarda-redes se
-compara aos pares dele nesta competição/época?" -- nunca uma pergunta
-global ("é bom guarda-redes?"). Por isso o peer group é sempre
-competition + season + minimum minutes, nunca uma população universal.
+Answers a contextual question: "how does this goalkeeper compare with his
+peers in this competition/season?" -- never a global one ("is he a good
+goalkeeper?"). So the peer group is always competition + season +
+minimum minutes, never a universal population.
 
-Vive fora de `streamlit_app.py`/`api/main.py` pela mesma razão que
-`discovery.py`/`comparison.py`/`similarity_view.py`: é pura, testável
-sem BD nem FastAPI. Não recalcula nenhuma métrica -- lê exclusivamente
-colunas já produzidas por `metrics.py`.
+Kept out of `api/main.py` for the same reason as `discovery.py`,
+`comparison.py` and `similarity_view.py`: it is pure and testable without
+a database or FastAPI. It recalculates no metric -- it only reads columns
+produced by `metrics.py`.
 """
 
 import pandas as pd
 
-# (key, coluna em gk_performances, label legível, categoria do Player
-# Profile) -- só as 5 métricas validadas na análise de viabilidade.
+# (key, column in gk_performances, readable label, Player Profile
+# category).
 BENCHMARK_METRICS = [
     ("save_pct", "save_pct", "Save %", "Shot Stopping"),
     ("goals_prevented_p90", "goals_prevented_p90", "Goals prevented /90", "Shot Stopping"),
@@ -81,9 +81,9 @@ def peer_pool(
     min_minutes: float = DEFAULT_MIN_MINUTES,
 ) -> pd.DataFrame:
     """
-    Outros guarda-redes na mesma competition/season com minutes >=
-    min_minutes -- nunca o próprio jogador (não faz sentido comparar
-    alguém contra si próprio).
+    Other goalkeepers in the same competition/season with minutes >=
+    min_minutes -- never the player himself (comparing someone with
+    himself makes no sense).
     """
     return performances[
         (performances["competition_id"] == competition_id)
@@ -95,16 +95,16 @@ def peer_pool(
 
 def percentile_rank(value: float, peer_values: list) -> float:
     """
-    Percentile rank determinístico dentro do peer group, com average-rank
-    tie handling -- sem depender de numpy/scipy.
+    Deterministic percentile rank within the peer group, with average-rank
+    tie handling -- no numpy/scipy needed.
 
-        percentile = (peers_abaixo + 0.5 * peers_empatados) / n_peers * 100
+        percentile = (peers_below + 0.5 * peers_tied) / n_peers * 100
 
-    Um jogador estritamente acima de todos os pares fica perto de 100;
-    estritamente abaixo de todos fica perto de 0; empates partilham o
-    percentile médio da posição em vez de desempate arbitrário. Não
-    implica "melhor" nem "pior" -- é só a posição do valor entre pares,
-    a leitura fica com o scout.
+    A player strictly above every peer lands near 100; strictly below
+    every peer, near 0; ties share the average percentile of their
+    position instead of an arbitrary tie-break. It does not mean "better"
+    or "worse" -- it is only where the value sits among peers; the reading
+    is the scout's.
     """
     n = len(peer_values)
     if n == 0:
@@ -130,17 +130,16 @@ def build_benchmark(
     min_minutes: float | None = None,
 ) -> dict:
     """
-    Monta o benchmark contextual de um jogador para uma competition/season
-    específica. Não resolve nomes de competição/época (isso é
-    responsabilidade da camada API, que já tem esse cache).
+    Build a player's contextual benchmark for one competition/season.
+    Does not resolve competition/season names (the API layer does that,
+    it already has the cache).
 
-    `available` reflete o peer pool de contexto (independente de métrica)
-    -- usado pelo frontend para decidir entre mostrar a secção ou o empty
-    state "Benchmark unavailable for this sample.". Cada métrica tem o
-    seu próprio `peerCount`/`status`, porque métricas como sweeping têm
-    missing values reais que reduzem o número de pares comparáveis nessa
-    métrica especificamente, mesmo quando o contexto no geral tem pares
-    suficientes.
+    `available` reflects the context's peer pool (independent of metric)
+    -- the frontend uses it to choose between the section and the empty
+    state "Benchmark unavailable for this sample.". Each metric has its
+    own `peerCount`/`status`, because metrics such as sweeping have real
+    missing values that reduce the number of comparable peers for that
+    metric, even when the context as a whole has enough peers.
     """
     if min_minutes is None:
         min_minutes = context_min_minutes(performances, competition_id, season_id)

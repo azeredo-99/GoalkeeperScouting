@@ -108,13 +108,13 @@ def test_zero_weight_dimension_is_dropped_from_the_profile():
 
 
 def test_negative_weights_are_rejected():
-    with pytest.raises(ValueError, match="negativo"):
+    with pytest.raises(ValueError, match="negative"):
         normalise_dimension_weights({"Shot Stopping": -10, "Distribution": 50, "Proactivity": 50})
 
 
 def test_all_zero_weights_raise_explicitly():
     """Comportamento explicitamente definido: sem dimensões não há perfil."""
-    with pytest.raises(ValueError, match="superior a 0"):
+    with pytest.raises(ValueError, match="greater than 0"):
         normalise_dimension_weights({"Shot Stopping": 0, "Distribution": 0, "Proactivity": 0})
 
 
@@ -216,7 +216,7 @@ def test_target_below_threshold_raises_a_clear_error():
 
 
 def test_unknown_target_raises():
-    with pytest.raises(ValueError, match="não existe"):
+    with pytest.raises(ValueError, match="is not in"):
         find_similar_goalkeepers(weighted_table(), "Nobody", top_n=5, min_minutes=180)
 
 

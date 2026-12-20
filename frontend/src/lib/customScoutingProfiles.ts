@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react";
 import type { ScoutingProfile } from "../api/types";
 
-// Perfis criados/duplicados localmente pelo scout -- mesma arquitetura
-// do Shortlist (localStorage + useSyncExternalStore): não há conta,
-// não há partilha entre dispositivos nesta fase. Os 3 perfis
-// predefinidos continuam a viver no backend (fonte da verdade,
-// read-only); um "duplicate" copia a definição para aqui, onde passa
-// a ser editável (pesos/mínimos/máximos), sem alterar o original.
+// Profiles the scout created or duplicated locally -- same design as the
+// Shortlist (localStorage + useSyncExternalStore): no account and no
+// sharing across devices for now. The 3 built-in profiles stay in the
+// backend (source of truth, read-only); "duplicate" copies a definition
+// here, where it becomes editable (weights/minimums/maximums) without
+// changing the original.
 const STORAGE_KEY = "gk-scouting.custom-profiles.v1";
 
 function readStorage(): ScoutingProfile[] {
@@ -31,8 +31,8 @@ function persist() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(profiles));
   } catch {
-    // localStorage indisponível -- os perfis personalizados simplesmente
-    // não sobrevivem a um refresh; não é fatal.
+    // localStorage unavailable -- custom profiles just don't survive a
+    // refresh; not fatal.
   }
 }
 

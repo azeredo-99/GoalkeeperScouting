@@ -1,16 +1,14 @@
 """
-Funções puras de apresentação para a Similarity (Fase 4 do roadmap de
-produto).
+Pure presentation functions for Similarity.
 
-NÃO alteram nem recalculam nada de `similarity_engine.py` -- só
-organizam o resultado já produzido por `find_similar_goalkeepers()` /
-`explain_similarity()` para apresentação, sempre com o contexto
-(competição/época/minutos) de cada candidato incluído. `similar`
-(o DataFrame devolvido por `find_similar_goalkeepers`) não transporta
-`competition_id`/`season_id` -- só `similarity_pct`, `similarity`,
-`minutes` e as `STYLE_FEATURES` (ver `similarity_engine.build_scouting_...`
-via `find_similar_goalkeepers`, que não é alterado aqui). Por isso o
-contexto de cada candidato é lido de `table`, que já o tem.
+They do NOT change or recalculate anything in `similarity_engine.py` --
+they only arrange the result of `find_similar_goalkeepers()` /
+`explain_similarity()` for display, always with each candidate's context
+(competition/season/minutes). `similar` (the DataFrame returned by
+`find_similar_goalkeepers`) does not carry `competition_id`/`season_id`
+-- only `similarity_pct`, `similarity`, `minutes` and the
+`STYLE_FEATURES`. So each candidate's context is read from `table`,
+which has it.
 """
 
 import pandas as pd
@@ -18,12 +16,12 @@ import pandas as pd
 
 def reference_context(table: pd.DataFrame, target_player: str) -> pd.Series | None:
     """
-    Contexto (competição/época/minutos, entre outras colunas) do jogador
-    de referência, tal como usado por `find_similar_goalkeepers()` --
-    que opera sempre sobre `table` (uma linha por jogador, a de mais
-    minutos quando há várias). Devolve `None` se o jogador não estiver
-    em `table` (tipicamente por não atingir os minutos mínimos da
-    amostra).
+    Context (competition/season/minutes, among other columns) of the
+    reference player, as used by `find_similar_goalkeepers()` -- which
+    always works on `table` (one row per player, the one with the most
+    minutes when there are several). Returns `None` if the player is not
+    in `table` (usually because he does not reach the sample's minimum
+    minutes).
     """
     if target_player not in table.index:
         return None
@@ -39,23 +37,22 @@ def build_similarity_rows(
     features,
 ) -> list[dict]:
     """
-    Monta uma linha de apresentação por candidato de `similar` (o
-    resultado de `find_similar_goalkeepers`, usado tal como veio, sem
-    reordenar nem filtrar de novo).
+    Build one display row per candidate in `similar` (the result of
+    `find_similar_goalkeepers`, used as is, without re-sorting or
+    re-filtering).
 
-    Cada linha inclui:
+    Each row includes:
 
-    - `similarity_pct`, exatamente como calculado;
-    - contexto (`competition_id`, `season_id`, `minutes`), lido de
-      `table` -- nunca inventado nem agregado entre candidatos;
-    - dados de mercado, via `market_lookup` (o mapa já existente na
-      app, não uma fonte de dados nova);
-    - `explanation`, o resultado de `explain_fn` (normalmente
-      `explain_similarity`) chamado sem alterações aos seus argumentos.
+    - `similarity_pct`, exactly as computed;
+    - context (`competition_id`, `season_id`, `minutes`), read from
+      `table` -- never made up or aggregated across candidates;
+    - market data, through `market_lookup` (the map the app already has,
+      not a new data source);
+    - `explanation`, the result of `explain_fn` (usually
+      `explain_similarity`) called with its arguments unchanged.
 
-    A ordem dos resultados é a de `similar.index` -- não é reordenada
-    aqui, por isso o ranking (`rank`) reflete exatamente o que
-    `find_similar_goalkeepers` calculou.
+    The order is `similar.index`'s -- not re-sorted here, so `rank`
+    reflects exactly what `find_similar_goalkeepers` computed.
     """
 
     rows = []

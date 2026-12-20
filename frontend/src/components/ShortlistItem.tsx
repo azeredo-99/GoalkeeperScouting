@@ -17,10 +17,9 @@ import {
 } from "../lib/shortlist";
 import { ContextBadge } from "./ContextBadge";
 
-// Cartão dedicado ao workspace da Shortlist -- inspirado no visual do
-// PlayerResultCard (mesmo ContextBadge, mesmos botões, mesma tipografia
-// tabular para números), mas reorganizado em linhas para caber
-// prioridade/estado/nota sem sobrecarregar uma única linha flex.
+// Card for the Shortlist workspace -- based on PlayerResultCard (same
+// ContextBadge, same buttons, same tabular figures), but laid out in rows
+// to fit priority/status/note without overloading one flex row.
 export function ShortlistItem({
   entry,
   entity,
@@ -37,10 +36,9 @@ export function ShortlistItem({
   const extraContexts = contexts.length - 1;
   const [note, setNoteLocal] = useState(entry.note);
 
-  // Match calculado ao vivo para ESTE jogador + ESTE perfil + O
-  // contexto de performance apresentado aqui -- nunca lido de um campo
-  // gravado no jogador. Muda o perfil na página-mãe e este pedido
-  // refaz-se sozinho.
+  // Match computed live for THIS player + THIS profile + THE performance
+  // context shown here -- never read from a field stored on the player.
+  // Changing the profile on the parent page re-runs this request.
   const [scoutingMatch, setScoutingMatch] = useState<ScoutingMatch | null>(null);
   useEffect(() => {
     if (!scoutingProfileId) {

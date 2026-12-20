@@ -1,10 +1,10 @@
 import type { PerformanceRow } from "../api/types";
 
-// O Discovery representa o guarda-redes como entidade, não como uma
-// linha de performance -- um jogador com várias competições/épocas
-// aparece uma única vez, com a amostra de mais minutos como
-// representativa. Os outros contextos não desaparecem: continuam
-// disponíveis no Profile, só não duplicam o resultado aqui.
+// Discover represents the goalkeeper as an entity, not a performance row
+// -- a player with several competitions/seasons appears once, with the
+// sample with the most minutes as the representative one. The other
+// contexts do not disappear: they stay available on the Profile, they
+// just don't duplicate the result here.
 export interface PlayerEntity {
   playerName: string;
   primary: PerformanceRow;

@@ -2,13 +2,9 @@
 gk_scouting.metrics
 -------------------
 
-Transforma eventos StatsBomb em métricas agregadas por guarda-redes.
+Turns StatsBomb events into aggregated per-goalkeeper metrics.
 
-Versão otimizada:
-- evita apply(axis=1);
-- reduz loops Python;
-- usa groupby/vectorização;
-- mantém a mesma API pública.
+Vectorised throughout: groupby instead of apply(axis=1) or Python loops.
 """
 
 import numpy as np
@@ -18,8 +14,8 @@ import pandas as pd
 OWN_GOAL_X = 0.0
 OWN_GOAL_Y = 40.0
 
-# Valores de `goalkeeper_type` usados nas metricas de shot stopping.
-# Ver a docstring de shot_stopping_metrics() para a justificacao de cada um.
+# `goalkeeper_type` values used in the shot-stopping metrics.
+# See shot_stopping_metrics()'s docstring for the reason behind each one.
 SAVE_TYPES = (
     "Shot Saved",
     "Shot Saved to Post",
@@ -29,46 +25,46 @@ GOAL_CONCEDED_TYPES = (
     "Goal Conceded",
 )
 
-# Remates que nunca exigiram defesa (fora, bloqueados, ao poste, wayward).
+# Shots that never required a save (off target, blocked, post, wayward).
 NON_SAVE_SHOT_TYPES = (
     "Shot Faced",
 )
 
 
-# Colunas que identificam competicao/epoca num dataset multi-competicao
-# (ver download_extended_data.py). Passadas a build_scouting_table() via
-# `context_columns` para evitar agregar o mesmo jogador entre competicoes
-# ou epocas diferentes.
+# Columns that identify the competition/season in a multi-competition
+# dataset (see download_extended_data.py). Passed to build_scouting_table()
+# through `context_columns` so the same player is never aggregated across
+# competitions or seasons.
 CONTEXT_COLUMNS = ("competition_id", "season_id")
 
 
 # ---------------------------------------------------------------------------
-# Relogio regulamentar
+# Regulation clock
 # ---------------------------------------------------------------------------
 #
-# No StatsBomb o `minute` REINICIA no inicio regulamentar de cada periodo e
-# depois corre pelo tempo de compensacao adentro. Verificado no dataset:
+# In StatsBomb, `minute` RESTARTS at the regulation start of each period and
+# then runs on through stoppage time. Checked in the dataset:
 #
-#     periodo 1 -> comeca sempre a 0,   termina entre 45 e 59
-#     periodo 2 -> comeca sempre a 45,  termina entre 93 e 103
-#     periodo 3 -> comeca sempre a 90,  termina entre 105 e 108
-#     periodo 4 -> comeca sempre a 105, termina entre 121 e 124
-#     periodo 5 -> grandes penalidades
+#     period 1 -> always starts at 0,   ends between 45 and 59
+#     period 2 -> always starts at 45,  ends between 93 and 103
+#     period 3 -> always starts at 90,  ends between 105 and 108
+#     period 4 -> always starts at 105, ends between 121 and 124
+#     period 5 -> penalty shoot-out
 #
-# Ou seja, os minutos de periodos consecutivos SOBREPOEM-SE: num jogo o
-# periodo 1 foi de 0 a 59 e o periodo 2 recomecou aos 45. E por isso que
-# `max(minute)` nao servia como duracao de jogo.
+# So the minutes of consecutive periods OVERLAP: in one match period 1 ran
+# from 0 to 59 and period 2 restarted at 45. That is why `max(minute)` did
+# not work as match length.
 #
-# Contamos em minutos regulamentares -- 90 num jogo normal, 120 com
-# prolongamento -- que e a convencao do Transfermarkt e do FBref e a unica
-# comparavel entre jogos com compensacoes diferentes.
+# We count regulation minutes -- 90 in a normal match, 120 with extra time
+# -- which is the Transfermarkt and FBref convention and the only one
+# comparable across matches with different stoppage time.
 
 PERIOD_STARTS = {1: 0, 2: 45, 3: 90, 4: 105}
 PERIOD_ENDS = {1: 45, 2: 90, 3: 105, 4: 120}
 
 SHOOTOUT_PERIOD = 5
 
-# Cartoes que retiram definitivamente um jogador do campo.
+# Cards that send a player off for good.
 SENDING_OFF_CARDS = ("Red Card", "Second Yellow")
 
 CARD_COLUMNS = ("foul_committed_card", "bad_behaviour_card")
@@ -76,23 +72,23 @@ CARD_COLUMNS = ("foul_committed_card", "bad_behaviour_card")
 
 def regulation_minute(period, minute) -> float:
     """
-    Converte o relogio de evento para o relogio regulamentar.
+    Convert the event clock to the regulation clock.
 
-    O tempo de compensacao e absorvido pelo fim do periodo: uma substituicao
-    aos 95 minutos do periodo 2 conta como tendo acontecido aos 90. Sem isto,
-    um titular de um jogo com muita compensacao acumularia mais de 90 minutos
-    e deixaria de ser comparavel com um titular de outro jogo.
+    Stoppage time is absorbed by the end of the period: a substitution at
+    minute 95 of period 2 counts as made at 90. Without this, a starter in
+    a match with a lot of stoppage time would pile up more than 90 minutes
+    and stop being comparable with a starter in another match.
 
-    Levanta ValueError no periodo de grandes penalidades, que nao e tempo
-    de jogo.
+    Raises ValueError for the penalty shoot-out period, which is not
+    playing time.
     """
 
     period = int(period)
 
     if period not in PERIOD_STARTS:
         raise ValueError(
-            f"Periodo {period} nao corresponde a tempo de jogo "
-            f"(periodos validos: {sorted(PERIOD_STARTS)})."
+            f"Period {period} is not playing time "
+            f"(valid periods: {sorted(PERIOD_STARTS)})."
         )
 
     return float(
@@ -110,9 +106,9 @@ def match_regulation_duration(
     events: pd.DataFrame,
 ) -> pd.Series:
     """
-    Duracao regulamentar de cada jogo: 90, ou 120 se houve prolongamento.
+    Regulation length of each match: 90, or 120 with extra time.
 
-    O periodo de grandes penalidades e ignorado -- nao e tempo de jogo.
+    The penalty shoot-out period is ignored -- it is not playing time.
     """
 
     in_play = events[
@@ -140,13 +136,13 @@ def starting_lineups(
     events: pd.DataFrame,
 ) -> pd.DataFrame:
     """
-    Extrai os onzes iniciais dos eventos `Starting XI`.
+    Extract the starting line-ups from the `Starting XI` events.
 
-    Cada jogo tem um `Starting XI` por equipa, e `tactics.lineup` lista
-    exatamente os 11 titulares com a posicao de cada um.
+    Each match has one `Starting XI` per team, and `tactics.lineup` lists
+    exactly the 11 starters with each one's position.
 
-    Nao usa `Tactical Shift`, que tambem transporta um `lineup` mas descreve
-    uma alteracao tatica a meio do jogo, nao quem comecou.
+    Does not use `Tactical Shift`, which also carries a `lineup` but
+    describes a tactical change during the match, not who started.
     """
 
     if "tactics" not in events.columns:
@@ -189,12 +185,12 @@ def matches_without_lineup(
     events: pd.DataFrame,
 ) -> list:
     """
-    Jogos sem qualquer evento `Starting XI`.
+    Matches without any `Starting XI` event.
 
-    Nesses jogos e impossivel saber quem comecou, por isso nenhum jogador
-    recebe minutos e o jogo fica fora das metricas. Nao ha recurso
-    silencioso a logica antiga: esta funcao existe para que o numero de
-    jogos afetados seja mensuravel.
+    In those matches there is no way to know who started, so no player gets
+    minutes and the match is left out of the metrics. There is no silent
+    fallback to older logic: this function exists so the number of affected
+    matches can be measured.
     """
 
     if events.empty:
@@ -217,10 +213,10 @@ def _substitution_times(
     events: pd.DataFrame,
 ):
     """
-    Minuto regulamentar de saida e de entrada, por (jogo, jogador).
+    Regulation minute of exit and entry, per (match, player).
 
-    Substituicoes feitas no periodo de grandes penalidades sao ignoradas:
-    acontecem depois de o jogo ter terminado e nao alteram minutos jogados.
+    Substitutions made during the penalty shoot-out are ignored: they
+    happen after the match is over and do not change minutes played.
     """
 
     empty = pd.DataFrame(
@@ -259,7 +255,7 @@ def _substitution_times(
         .dropna(subset=["player"])
     )
 
-    # Se houver mais do que um registo para o mesmo jogador, fica o mais cedo.
+    # If a player has more than one record, keep the earliest.
     off = off.groupby(["match_id", "player"], as_index=False)["minute"].min()
     on = on.groupby(["match_id", "player"], as_index=False)["minute"].min()
 
@@ -270,11 +266,11 @@ def _sending_off_times(
     events: pd.DataFrame,
 ) -> pd.DataFrame:
     """
-    Minuto regulamentar em que cada jogador expulso deixou o campo.
+    Regulation minute at which each sent-off player left the pitch.
 
-    Os eventos `Player Off` NAO sao usados: no dataset todos correspondem a
-    saidas temporarias (cada um tem um `Player On` a seguir) e nenhum
-    envolve guarda-redes.
+    `Player Off` events are NOT used: in the dataset they are all temporary
+    exits (each one is followed by a `Player On`) and none involves a
+    goalkeeper.
     """
 
     available = [
@@ -292,8 +288,8 @@ def _sending_off_times(
         column_mask = events[column].isin(SENDING_OFF_CARDS)
         mask = column_mask if mask is None else (mask | column_mask)
 
-    # Ha cartoes mostrados durante o desempate por penaltis. Nao alteram o
-    # tempo de jogo de ninguem: o jogo ja terminou.
+    # Some cards are shown during the penalty shoot-out. They change nobody's
+    # playing time: the match is already over.
     sent_off = events[
         mask
         & (events["period"] != SHOOTOUT_PERIOD)
@@ -321,16 +317,16 @@ def _goalkeepers_by_match(
     lineup: pd.DataFrame,
 ) -> pd.DataFrame:
     """
-    Pares (jogo, jogador) em que o jogador atuou como guarda-redes.
+    (match, player) pairs in which the player acted as goalkeeper.
 
-    Reune tres sinais, porque nenhum sozinho cobre todos os casos:
+    Combines three signals, because none alone covers every case:
 
-        1. titular com posicao `Goalkeeper` no `Starting XI`;
-        2. qualquer evento seu com `position == "Goalkeeper"`;
-        3. eventos do tipo `Goal Keeper` (via `gk_events`).
+        1. starter with position `Goalkeeper` in the `Starting XI`;
+        2. any of his events with `position == "Goalkeeper"`;
+        3. `Goal Keeper` events (via `gk_events`).
 
-    Os sinais 2 e 3 cobrem tanto um suplente que entra a baliza como um
-    jogador de campo que vai para a baliza apos uma expulsao.
+    Signals 2 and 3 cover both a substitute who comes on in goal and an
+    outfield player who goes in goal after a sending-off.
     """
 
     frames = []
@@ -370,17 +366,18 @@ def goalkeeper_minutes_by_match(
     gk_events: pd.DataFrame,
 ) -> pd.DataFrame:
     """
-    Minutos regulamentares de cada guarda-redes em cada jogo.
+    Regulation minutes of each goalkeeper in each match.
 
-    Regra:
+    Rule:
 
-        entrada = 0 se titular, senao o minuto da substituicao em que entrou
-        saida   = o mais cedo entre substituicao, expulsao e fim do jogo
-        minutos = saida - entrada
+        entry   = 0 if starter, else the minute of the substitution he came on in
+        exit    = the earliest of substitution, sending-off and end of match
+        minutes = exit - entry
 
-    Um guarda-redes que nao esteja no onze inicial e nunca tenha entrado NAO
-    aparece no resultado: ter eventos registados nao prova presenca em campo.
-    O mesmo se aplica a jogos sem `Starting XI` (ver `matches_without_lineup`).
+    A goalkeeper who is not in the starting XI and never came on does NOT
+    appear in the result: recorded events do not prove he was on the pitch.
+    The same applies to matches without a `Starting XI` (see
+    `matches_without_lineup`).
     """
 
     columns = ["match_id", "player", "started", "on", "off", "minutes"]
@@ -420,21 +417,21 @@ def goalkeeper_minutes_by_match(
     frame["started"] = frame["started"].fillna(False).astype(bool)
     frame["duration"] = frame["match_id"].map(duration)
 
-    # Os merges acima podem trazer colunas com dtype `object` quando a fonte
-    # esta vazia (por exemplo um dataset sem expulsoes). Sem esta conversao,
-    # `minutes` herdaria `object` e as divisoes por 90 rebentariam em vez de
-    # devolverem NaN.
+    # The merges above can produce `object` columns when the source is empty
+    # (e.g. a dataset with no sending-offs). Without this conversion
+    # `minutes` would inherit `object` and divisions by 90 would crash
+    # instead of returning NaN.
     for column in ("on", "off", "sent_off", "duration"):
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
 
-    # Sem duracao (jogo so com grandes penalidades) nao ha tempo de jogo.
+    # No length (match with only a penalty shoot-out) means no playing time.
     frame = frame[frame["duration"].notna()]
 
-    # Entrou em campo como titular, ou ao ser lancado como substituto.
+    # Came on as a starter, or when brought on as a substitute.
     frame["start"] = np.where(frame["started"], 0.0, frame["on"])
     frame = frame[frame["start"].notna()]
 
-    # Saiu no mais cedo entre substituicao, expulsao e fim do jogo.
+    # Left at the earliest of substitution, sending-off and end of match.
     frame["end"] = frame[["off", "sent_off", "duration"]].min(axis=1)
 
     frame["minutes"] = (
@@ -450,7 +447,7 @@ def _distance_to_goal_series(
     x: pd.Series,
     y: pd.Series,
 ) -> pd.Series:
-    """Distância vetorizada à baliza própria."""
+    """Vectorised distance to the keeper's own goal."""
 
     x_num = pd.to_numeric(
         x,
@@ -473,16 +470,16 @@ def compute_minutes_played(
     gk_events: pd.DataFrame,
 ) -> pd.Series:
     """
-    Minutos regulamentares jogados por cada guarda-redes.
+    Regulation minutes played by each goalkeeper.
 
-    Soma, por jogador, os minutos de `goalkeeper_minutes_by_match()`, que
-    derivam do `Starting XI` e das substituicoes.
+    Sums, per player, the minutes from `goalkeeper_minutes_by_match()`,
+    which come from the `Starting XI` and the substitutions.
 
-    Substitui a estimativa anterior, que atribuia a duracao completa do jogo
-    a qualquer guarda-redes com pelo menos um evento nesse jogo -- e que por
-    isso dava 90 minutos a um suplente que entrasse aos 85.
+    Replaces the earlier estimate, which gave the full match length to any
+    goalkeeper with at least one event in that match -- and so gave 90
+    minutes to a substitute who came on at 85.
 
-    Guarda-redes que nunca entraram em campo nao aparecem no resultado.
+    Goalkeepers who never came on do not appear in the result.
     """
 
     if events.empty or gk_events.empty:
@@ -513,7 +510,7 @@ def compute_minutes_played(
 def sweeper_keeper_metrics(
     gk_events: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Calcula métricas de sweeper-keeper sem apply."""
+    """Sweeper-keeper metrics, without apply."""
 
     if gk_events.empty:
         return pd.DataFrame(
@@ -573,33 +570,32 @@ def shot_stopping_metrics(
     gk_events: pd.DataFrame,
 ) -> pd.DataFrame:
     """
-    Calcula metricas de shot stopping.
+    Shot-stopping metrics.
 
-    Categorias de `goalkeeper_type` (verificadas no dataset ligando cada
-    evento ao `shot_outcome` do remate correspondente via `related_events`):
+    `goalkeeper_type` categories (checked in the dataset by linking each
+    event to the matching shot's `shot_outcome` through `related_events`):
 
-        Shot Saved             -> defesa a remate enquadrado
-        Shot Saved to Post     -> defesa a remate enquadrado (bate no poste)
-        Goal Conceded          -> golo sofrido
-        Shot Faced             -> remate NAO enquadrado ou bloqueado
+        Shot Saved             -> save from a shot on target
+        Shot Saved to Post     -> save from a shot on target (onto the post)
+        Goal Conceded          -> goal conceded
+        Shot Faced             -> shot NOT on target, or blocked
                                   (Off T / Blocked / Post / Wayward)
-        Shot Saved Off Target  -> defesa a remate que ia para fora
-        Penalty Saved/Conceded -> grandes penalidades
+        Shot Saved Off Target  -> save from a shot that was going wide
+        Penalty Saved/Conceded -> penalties
 
-    Estas categorias sao mutuamente exclusivas: cada remate produz no
-    maximo um evento de guarda-redes (confirmado -- zero instantes com
-    mais do que um evento GK no mesmo timestamp).
+    These categories are mutually exclusive: each shot produces at most one
+    goalkeeper event (checked -- zero moments with more than one GK event
+    at the same timestamp).
 
-    Decisoes deliberadas:
+    Deliberate choices:
 
-    * `Shot Faced` NAO entra no denominador da percentagem de defesas.
-      Sao remates que nunca exigiram defesa, por isso incluí-los media a
-      pontaria do adversario, nao a competencia do guarda-redes.
-    * `Shot Saved Off Target` fica de fora: o remate ia para fora e nunca
-      seria golo, logo nao e um remate enquadrado.
-    * As grandes penalidades ficam de fora. A maioria pertence a desempates
-      por penaltis, que por convencao nao contam para a percentagem de
-      defesas.
+    * `Shot Faced` is NOT in the save percentage denominator. Those shots
+      never required a save, so counting them would measure the opponent's
+      aim, not the goalkeeper's ability.
+    * `Shot Saved Off Target` is left out: the shot was going wide and
+      would never have been a goal, so it is not a shot on target.
+    * Penalties are left out. Most belong to shoot-outs, which by
+      convention do not count towards save percentage.
     """
 
     if gk_events.empty:
@@ -649,23 +645,23 @@ def shot_stopping_metrics(
         axis=1,
     ).fillna(0.0)
 
-    # Remates enquadrados = os que o guarda-redes defendeu + os que sofreu.
-    # E este o denominador correto da percentagem de defesas.
+    # Shots on target = those the goalkeeper saved + those he conceded.
+    # This is the right save percentage denominator.
     shots_on_target = (
         df["shots_saved"]
         + df["goals_conceded"]
     )
 
-    # `shots_faced` = todos os remates enfrentados, enquadrados ou nao.
+    # `shots_faced` = every shot faced, on target or not.
     df["shots_faced"] = (
         shots_on_target
         + df["shots_not_on_target"]
     )
 
-    # Sem remates enquadrados a percentagem e indefinida (NaN), nunca 0 nem
-    # 100: um guarda-redes que nao enfrentou remates enquadrados nao tem
-    # percentagem de defesas, e tratar isso como 0% penalizava-o de forma
-    # incorreta nas comparacoes.
+    # With no shots on target the percentage is undefined (NaN), never 0 or
+    # 100: a goalkeeper who faced no shots on target has no save
+    # percentage, and treating that as 0% would wrongly penalise him in
+    # comparisons.
     df["save_pct"] = np.where(
         shots_on_target > 0,
         (
@@ -1073,7 +1069,7 @@ def save_pct_interval(saves, goals, z: float = 1.645):
 def distribution_metrics(
     gk_passes: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Calcula métricas de distribuição sem loops."""
+    """Distribution metrics, without loops."""
 
     if gk_passes.empty:
         return pd.DataFrame(
@@ -1138,12 +1134,11 @@ def distribution_metrics(
 
 def _finalize_table(minutes, sweeper, shots, dist, xg=None, extra=()) -> pd.DataFrame:
     """
-    Junta as quatro peças de métricas numa única tabela por jogador.
+    Join the metric pieces into one table per player.
 
-    Extraído de build_scouting_table() para ser reutilizado tanto no
-    agregado normal (uma linha por jogador) como em cada fatia de
-    competição/época, sem duplicar a lógica de montagem nem o cálculo
-    dos p90.
+    Taken out of build_scouting_table() so it is reused both for the plain
+    aggregate (one row per player) and for each competition/season slice,
+    without duplicating the assembly or the p90 calculation.
     """
 
     parts = [minutes, sweeper, shots, dist]
@@ -1202,32 +1197,27 @@ def build_scouting_table(
     shots: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """
-    Junta todas as métricas numa única tabela por guarda-redes.
+    Join every metric into one table per goalkeeper.
 
-    Por omissão (`context_columns=None`) o comportamento é idêntico ao
-    anterior a esta alteração: uma linha por jogador, agregando tudo o
-    que existir em `events`/`gk_events`/`gk_passes`. Isto significa que,
-    num dataset que abrange várias competições ou épocas, um guarda-redes
-    presente em mais do que uma fica com uma única linha que MISTURA os
-    contextos -- é esse o comportamento histórico, preservado aqui de
-    propósito para não alterar a aplicação existente.
+    By default (`context_columns=None`) there is one row per player,
+    aggregating everything in `events`/`gk_events`/`gk_passes`. So in a
+    dataset that covers several competitions or seasons, a goalkeeper in
+    more than one gets a single row that MIXES the contexts -- the
+    historical behaviour, kept on purpose.
 
-    Para evitar essa mistura, passa `context_columns` (por exemplo
-    `CONTEXT_COLUMNS`, ou seja `("competition_id", "season_id")`). Nesse
-    caso a tabela passa a ter um índice `MultiIndex` de
-    `(player, *context_columns)`, com uma linha por combinação realmente
-    observada. As quatro funções de métricas (`compute_minutes_played`,
+    To avoid that mix, pass `context_columns` (e.g. `CONTEXT_COLUMNS`, that
+    is `("competition_id", "season_id")`). The table then has a
+    `(player, *context_columns)` `MultiIndex`, with one row per combination
+    actually seen. The metric functions (`compute_minutes_played`,
     `sweeper_keeper_metrics`, `shot_stopping_metrics`,
-    `distribution_metrics`) não são alteradas: são chamadas, sem
-    modificação, uma vez por cada fatia de eventos filtrada por
-    `match_id`.
+    `distribution_metrics`) are unchanged: they are called once per slice
+    of events filtered by `match_id`.
 
-    Se nenhuma das colunas pedidas em `context_columns` existir em
-    `events` (por exemplo `events_full_wc2022.pkl`, que não tem
-    competição/época porque é de uma só competição), esta função
-    degrada-se de forma explícita para o comportamento por omissão --
-    NÃO levanta erro, e devolve a mesma tabela de sempre, com índice
-    simples por jogador.
+    If none of the `context_columns` exists in `events` (e.g.
+    `events_full_wc2022.pkl`, which has no competition/season because it
+    covers a single competition), this function explicitly falls back to
+    the default -- it does NOT raise, and returns the usual table with a
+    plain per-player index.
 
     `shots` is optional: the Shot events (`id`, `shot_statsbomb_xg`,
     `match_id`). When given, the table also has `xg_on_target_faced`,
@@ -1259,10 +1249,10 @@ def build_scouting_table(
             ascending=False,
         )
 
-    # match_id identifica univocamente um (competition_id, season_id) --
-    # por isso a fonte de verdade do contexto e sempre `events`, nunca
-    # gk_events/gk_passes (que podem ter sido gerados por um loader mais
-    # antigo sem essas colunas).
+    # match_id identifies exactly one (competition_id, season_id) -- so the
+    # source of truth for the context is always `events`, never
+    # gk_events/gk_passes (which may come from an older loader without
+    # those columns).
     match_context = (
         events[["match_id", *available_context]]
         .drop_duplicates(subset="match_id")

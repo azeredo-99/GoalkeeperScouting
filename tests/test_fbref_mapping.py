@@ -227,7 +227,7 @@ def test_missing_save_pct_becomes_none_not_nan():
 
 
 def test_unknown_league_raises_value_error():
-    with pytest.raises(ValueError, match="Liga FBref desconhecida"):
+    with pytest.raises(ValueError, match="Unknown FBref league"):
         fbref_row_to_gk_performance(_row(league="XXX-Not A League"))
 
 

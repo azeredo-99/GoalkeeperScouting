@@ -1,10 +1,10 @@
 """
-Configuração de ligação à base de dados, via variável de ambiente.
+Database connection settings, from an environment variable.
 
-Não há password nem string de ligação hardcoded em código nenhum: tudo
-vem de `DATABASE_URL`. Localmente essa variável é definida num ficheiro
-`.env` (nunca commitado -- ver `.env.example` e `.gitignore`) e lida pelo
-`docker-compose.yml` / por quem correr os scripts de migração.
+There is no password or connection string hard-coded anywhere: it all
+comes from `DATABASE_URL`. Locally that variable is set in a `.env` file
+(never committed -- see `.env.example` and `.gitignore`) and read by
+`docker-compose.yml` or by whoever runs the migration scripts.
 """
 
 import os
@@ -12,21 +12,20 @@ import os
 
 def get_database_url() -> str:
     """
-    Devolve a string de ligação SQLAlchemy a partir de `DATABASE_URL`.
+    Return the SQLAlchemy connection string from `DATABASE_URL`.
 
-    Levanta `RuntimeError` com uma mensagem explícita em vez de usar um
-    valor por omissão -- um default silencioso (ex.: apontar para
-    localhost com uma password fixa) é exatamente o tipo de segredo
-    hardcoded que este módulo existe para evitar.
+    Raises `RuntimeError` with a clear message instead of using a default
+    -- a silent default (e.g. localhost with a fixed password) is exactly
+    the kind of hard-coded secret this module exists to avoid.
     """
 
     url = os.environ.get("DATABASE_URL")
 
     if not url:
         raise RuntimeError(
-            "DATABASE_URL não está definida. Copia .env.example para .env "
-            "e ajusta os valores, ou exporta DATABASE_URL diretamente no "
-            "ambiente antes de correr migrações ou a aplicação."
+            "DATABASE_URL is not set. Copy .env.example to .env and adjust "
+            "the values, or export DATABASE_URL in the environment before "
+            "running migrations or the application."
         )
 
     return url

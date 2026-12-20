@@ -1,19 +1,14 @@
 """
-Funções puras para o modo Discovery (pesquisa por nome + descoberta por
-filtro).
+Pure functions for Discover (search by name + discovery by filter).
 
-Vivem fora de `streamlit_app.py` pela mesma razão que `presentation.py`:
-são testáveis sem precisar de Streamlit nem de ligação à BD. Nenhuma
-função aqui calcula uma métrica nova -- trabalham sobre `performances`,
-que já vem materializada de `gk_performances`
-(ver `gk_scouting.db.repository.load_gk_performances`), e sobre o mapa
-de mercado que a app já constrói (`build_performance_market_map`, em
-`streamlit_app.py`) -- não é criada nenhuma fonte de dados nova.
+Testable without a UI or a database connection. No function here computes
+a new metric -- they work on `performances`, already loaded from
+`gk_performances` (see `gk_scouting.db.repository.load_gk_performances`),
+and on the market lookup the API already builds -- no new data source.
 
-Cada linha de `performances` continua a ser um
-(player_name, competition_id, season_id) distinto em todas estas
-funções: nenhuma agrega ou mistura contextos diferentes do mesmo
-jogador.
+Each row of `performances` stays a distinct
+(player_name, competition_id, season_id) in all these functions: none
+aggregates or mixes different contexts of the same player.
 """
 
 import pandas as pd
@@ -23,15 +18,15 @@ from .market_data import calculate_age
 
 def search_by_name(performances: pd.DataFrame, query: str) -> pd.DataFrame:
     """
-    Pesquisa por nome, parcial e sem distinguir maiúsculas/minúsculas.
+    Search by name, partial and case-insensitive.
 
-    Devolve TODAS as linhas de contexto do(s) jogador(es) encontrados --
-    um jogador com várias competições/épocas aparece em várias linhas,
-    nunca agregado.
+    Returns EVERY context row of the matching player(s) -- a player with
+    several competitions/seasons appears in several rows, never
+    aggregated.
 
-    Uma pesquisa vazia (ou só espaços) devolve um resultado vazio, não a
-    tabela inteira -- para não confundir "ainda não pesquisei" com
-    "estes são todos os resultados".
+    An empty search (or only spaces) returns an empty result, not the
+    whole table -- so "not searched yet" is not confused with "these are
+    all the results".
     """
     query = (query or "").strip()
 
@@ -52,23 +47,21 @@ def enrich_with_market(
     season_reference_dates: dict | None = None,
 ) -> pd.DataFrame:
     """
-    Acrescenta `current_club_name`, `market_value_in_eur` e `age` a cada
-    linha, a partir de `market_lookup` (mapa player_name -> linha de
-    mercado, já resolvido pelo matching StatsBomb<->Transfermarkt
-    existente -- não é uma fonte de dados nova, é o mapa que a app já
-    constrói).
+    Add `current_club_name`, `market_value_in_eur` and `age` to each row,
+    from `market_lookup` (player_name -> market row, already resolved by
+    the name matching against Transfermarkt -- not a new data source).
 
-    `season_reference_dates` é um mapa opcional
-    `(competition_id, season_id) -> pd.Timestamp` (ver
-    `market_data.season_reference_date`), para que a idade seja a da
-    própria época da linha -- nunca a idade atual, que não tem relação
-    com uma amostra de desempenho histórica. Sem este mapa, cada idade
-    cai na omissão de `calculate_age` (idade atual); o chamador deve
-    passá-lo sempre que os dados forem de épocas passadas, que é o caso
-    de todo este projeto.
+    `season_reference_dates` is an optional map
+    `(competition_id, season_id) -> pd.Timestamp` (see
+    `market_data.season_reference_date`), so the age is the one in the
+    row's own season -- never today's age, which has nothing to do with a
+    historical performance sample. Without the map, each age falls back
+    to `calculate_age`'s default (today's age); callers should always pass
+    it when the data covers past seasons, which is the case for this whole
+    project.
 
-    Um jogador sem correspondência de mercado fica com essas três
-    colunas a `None`/`NaN`, nunca removido nem inventado.
+    A player with no market match gets `None`/`NaN` in those three
+    columns, never removed and never made up.
     """
     columns = ["current_club_name", "market_value_in_eur", "age"]
 
@@ -120,24 +113,21 @@ def filter_candidates(
     min_long_ball_pct: float | None = None,
 ) -> pd.DataFrame:
     """
-    Aplica filtros explícitos, um de cada vez, todos opcionais.
+    Apply explicit filters, one at a time, all optional.
 
-    `None` num filtro significa "sem restrição nesse critério" -- a
-    escolha explícita de "todas as competições/épocas" na UI mapeia
-    para `competition_id=None`/`season_id=None`, nunca para um valor por
-    omissão escondido.
+    `None` in a filter means "no restriction on that criterion" -- the
+    explicit "all competitions/seasons" choice in the UI maps to
+    `competition_id=None`/`season_id=None`, never to a hidden default.
 
-    A idade e o valor de mercado só conseguem filtrar linhas onde esses
-    dados existem: um jogador sem correspondência de mercado fica de
-    fora quando um desses filtros está ativo (não pode ser avaliado,
-    por isso não passa), mas continua incluído quando esses filtros não
-    são usados.
+    Age and market value can only filter rows where that data exists: a
+    player with no market match is left out when one of those filters is
+    active (he cannot be evaluated, so he does not pass), but stays in
+    when those filters are not used.
 
-    Os filtros de performance (Discovery 2.0) usam exatamente as mesmas
-    colunas já calculadas por `metrics.py` -- nenhum recálculo, nenhuma
-    métrica nova. Mesma regra de missing values: uma linha sem o dado
-    (ex.: sem sweeper actions) não pode satisfazer um mínimo, por isso
-    fica de fora quando esse filtro está ativo.
+    The performance filters use the same columns already computed by
+    `metrics.py` -- no recalculation, no new metric. Same rule for missing
+    values: a row without the value (e.g. no sweeper actions) cannot meet
+    a minimum, so it is left out when that filter is active.
     """
 
     result = df
@@ -190,7 +180,7 @@ def filter_candidates(
 
 
 def available_competitions(performances: pd.DataFrame) -> list[int]:
-    """Valores distintos de competition_id realmente presentes nos dados."""
+    """Distinct competition_id values actually present in the data."""
     if performances.empty:
         return []
     return sorted(performances["competition_id"].dropna().unique().tolist())
@@ -198,11 +188,10 @@ def available_competitions(performances: pd.DataFrame) -> list[int]:
 
 def available_seasons(performances: pd.DataFrame, competition_id: int | None = None) -> list[int]:
     """
-    Valores distintos de season_id presentes nos dados.
+    Distinct season_id values present in the data.
 
-    Se `competition_id` for indicado, restringe às épocas dessa
-    competição -- para o seletor de época não oferecer combinações que
-    não existem.
+    If `competition_id` is given, only that competition's seasons -- so
+    the season selector never offers combinations that do not exist.
     """
     if performances.empty:
         return []

@@ -6,10 +6,10 @@ import { formatClub, formatMarketValue, formatPct, formatRateP90 } from "../lib/
 import { addToShortlist, removeFromShortlist, useIsShortlisted } from "../lib/shortlist";
 import { ContextBadge } from "./ContextBadge";
 
-// O Discovery mostra o guarda-redes como entidade única (ver
-// lib/players.groupByPlayer) -- as estatísticas de topo vêm da amostra
-// de mais minutos (`entity.primary`), e os restantes contextos ficam
-// indicados discretamente em vez de duplicar o resultado.
+// Discover shows the goalkeeper as one entity (see
+// lib/players.groupByPlayer) -- the headline stats come from the sample
+// with the most minutes (`entity.primary`), and the other contexts are
+// noted quietly instead of duplicating the result.
 export function PlayerResultCard({
   entity,
   onToggleCompare,
@@ -25,11 +25,10 @@ export function PlayerResultCard({
   onCompare?: (entity: PlayerEntity) => void;
   onRemove?: (entity: PlayerEntity) => void;
   showShortlistToggle?: boolean;
-  // Perfil ativo em Discover (predefinido ou custom, é só o id em
-  // qualquer dos casos) -- propagado para o Player Profile para que o
-  // Scouting Report, mais à frente, o consiga mostrar. Sem isto, a
-  // secção "Scouting Profile" do relatório nunca era alcançável a
-  // partir da navegação normal.
+  // Profile active in Discover (built-in or custom, it is just the id in
+  // both cases) -- passed on to the Player Profile so the Scouting Report
+  // can show it later. Without this, the report's "Scouting Profile"
+  // section could never be reached through normal navigation.
   scoutingProfileId?: string;
 }) {
   const navigate = useNavigate();
@@ -154,11 +153,10 @@ export function PlayerResultCard({
   );
 }
 
-// Insígnia compacta do Scouting Match -- nunca uma "nota" do jogador.
-// Mostra contagens (matched/unmet/insufficient) e, se houver
-// preferências avaliáveis, uma percentagem secundária e explicável.
-// Dados em falta aparecem sempre como "insufficient", nunca como mau
-// resultado.
+// Compact Scouting Match badge -- never a player "grade". Shows counts
+// (matched/unmet/insufficient) and, when there are preferences that can
+// be evaluated, a secondary, explainable percentage. Missing data always
+// shows as "insufficient", never as a bad result.
 function ScoutingMatchBadge({ match }: { match: ScoutingMatch }) {
   return (
     <div

@@ -2,9 +2,9 @@ import type { BenchmarkMetric, BenchmarkResponse } from "../api/types";
 import { formatDistance, formatPct, formatRateP90, formatSigned } from "../lib/format";
 import { EmptyState, LoadingState } from "./States";
 
-// O mesmo `benchmark.totalPeerCount`/`available` que já vem do backend --
-// "cobertura" não é um julgamento de performance, é só quantos pares
-// comparáveis existem de facto. Nunca inventa um número.
+// The same `benchmark.totalPeerCount`/`available` the backend already
+// sends -- "coverage" is not a performance judgement, only how many
+// comparable peers actually exist. Never invents a number.
 function CoverageLine({ benchmark }: { benchmark: BenchmarkResponse }) {
   const limited = !benchmark.available;
   return (
@@ -35,9 +35,8 @@ function CoverageLine({ benchmark }: { benchmark: BenchmarkResponse }) {
   );
 }
 
-// Cada métrica de benchmark usa o mesmo formatador já usado nas secções
-// de métricas do Player Profile -- não é uma formatação nova, só
-// reaplicada aqui.
+// Each benchmark metric uses the same formatter as the metric sections of
+// the Player Profile -- not new formatting, only reused here.
 const VALUE_FORMATTERS: Record<string, (v: number | null) => string> = {
   save_pct: (v) => formatPct(v),
   goals_prevented_p90: (v) => formatSigned(v),

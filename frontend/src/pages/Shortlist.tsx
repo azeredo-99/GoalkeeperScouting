@@ -29,11 +29,11 @@ export function Shortlist() {
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("recent");
 
-  // Contexto de sessão, NUNCA guardado no jogador ou no entry do
-  // shortlist -- é só "que perfil estou a usar para olhar para esta
-  // lista agora". Perde-se ao recarregar de propósito: reforça que
-  // scouting match é sempre PLAYER × PROFILE × CONTEXT, nunca uma nota
-  // permanente presa ao jogador.
+  // Session context, NEVER stored on the player or the shortlist entry --
+  // it is only "which profile am I using to look at this list now". Lost
+  // on reload on purpose: a scouting match is always
+  // PLAYER × PROFILE × CONTEXT, never a permanent grade attached to the
+  // player.
   const [scoutingProfiles, setScoutingProfiles] = useState<ScoutingProfile[]>([]);
   const [scoutingProfileId, setScoutingProfileId] = useState("");
 
@@ -43,11 +43,11 @@ export function Shortlist() {
       .catch(() => setScoutingProfiles([]));
   }, []);
 
-  // Só pede os perfis que ainda não temos em cache -- adicionar/remover
-  // outro jogador nesta lista nunca refaz o pedido dos que já foram
-  // carregados. Um pedido por jogador (não por métrica, não por
-  // contexto): o shortlist é normalmente pequeno, e isto evita
-  // benchmarking N+1 por já não pedir nada além do perfil base.
+  // Only requests the profiles not yet cached -- adding or removing
+  // another player never re-requests those already loaded. One request
+  // per player (not per metric, not per context): the shortlist is
+  // usually small, and this avoids N+1 benchmark calls by requesting
+  // nothing beyond the base profile.
   const namesKey = entries.map((e) => e.playerName).sort().join("|");
 
   useEffect(() => {

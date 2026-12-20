@@ -1,11 +1,11 @@
 """
-Camada de leitura (repository) para `gk_performances`.
+Read layer (repository) for `gk_performances`.
 
-Não calcula nenhuma métrica -- lê o que já está materializado na BD (ver
-`gk_scouting.db.ingest`, que grava lá o output de
-`build_scouting_table()`). `build_scouting_table()` continua a ser a
-única fonte de cálculo das métricas, mas só dentro do pipeline de
-ingestão; este módulo só sabe ler o resultado já persistido.
+Calculates no metric -- reads what is already stored in the database (see
+`gk_scouting.db.ingest`, which writes the output of
+`build_scouting_table()` there). `build_scouting_table()` remains the only
+place metrics are computed, but only inside the ingestion pipeline; this
+module only reads the stored result.
 """
 
 import pandas as pd
@@ -14,29 +14,29 @@ from sqlalchemy import Engine, create_engine, select
 from .config import get_database_url
 from .models import GKPerformance
 
-# Colunas devolvidas, na mesma ordem do modelo: identidade
-# (player_name, competition_id, season_id) + todas as métricas.
+# Returned columns, in model order: identity
+# (player_name, competition_id, season_id) + every metric.
 COLUMNS = tuple(column.name for column in GKPerformance.__table__.columns)
 
 
 def load_gk_performances(engine: Engine | None = None) -> pd.DataFrame:
     """
-    Lê todas as linhas de `gk_performances` e devolve um DataFrame plano.
+    Read every row of `gk_performances` and return a flat DataFrame.
 
-    Uma linha = um (player_name, competition_id, season_id), exatamente
-    como gravado pelo pipeline de ingestão -- sem agregação, sem
-    recálculo, sem índice especial. Um jogador com performances em mais
-    do que uma competição/época aparece em várias linhas; é quem chama
-    que decide como as colapsar, se precisar (ver `streamlit_app.py`).
+    One row = one (player_name, competition_id, season_id), exactly as the
+    ingestion pipeline wrote it -- no aggregation, no recalculation, no
+    special index. A player with performances in more than one
+    competition/season appears in several rows; the caller decides how to
+    collapse them, if needed.
 
-    Se `engine` não for passado, cria-se um a partir de `DATABASE_URL`
-    (ver `gk_scouting.db.config.get_database_url` -- levanta
-    `RuntimeError` com mensagem clara se a variável não estiver
-    definida). Passar um `engine` próprio serve sobretudo para testes.
+    Without `engine`, one is created from `DATABASE_URL` (see
+    `gk_scouting.db.config.get_database_url` -- raises `RuntimeError` with
+    a clear message if the variable is not set). Passing an `engine` is
+    mainly for tests.
 
-    Sem linhas na tabela, devolve um DataFrame vazio mas com as colunas
-    corretas (nunca um DataFrame sem colunas nenhumas) -- para que o
-    código que consome o resultado não precise de casos especiais.
+    With no rows in the table, returns an empty DataFrame with the right
+    columns (never one with no columns at all), so callers need no
+    special cases.
     """
 
     owns_engine = engine is None

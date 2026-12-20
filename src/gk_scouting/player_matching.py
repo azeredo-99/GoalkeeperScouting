@@ -6,7 +6,7 @@ import pandas as pd
 
 
 # =========================================================
-# NORMALIZAÇÃO
+# NORMALISATION
 # =========================================================
 
 _TRANSLITERATION = str.maketrans(
@@ -25,7 +25,7 @@ _TRANSLITERATION = str.maketrans(
 
 
 def normalize_name(name: str) -> str:
-    """Normaliza um nome para matching rápido e consistente."""
+    """Normalise a name for fast, consistent matching."""
 
     if pd.isna(name):
         return ""
@@ -47,7 +47,7 @@ def normalize_name(name: str) -> str:
         if not unicodedata.combining(char)
     )
 
-    # Mantemos apenas letras/números/espaços.
+    # Keep only letters, digits and spaces.
     name = re.sub(r"[^a-z0-9\s]", "", name)
     name = re.sub(r"\s+", " ", name)
 
@@ -55,7 +55,7 @@ def normalize_name(name: str) -> str:
 
 
 def name_tokens(name: str) -> tuple[str, ...]:
-    """Devolve os tokens de um nome normalizado."""
+    """Tokens of a normalised name."""
 
     normalized = normalize_name(name)
 
@@ -66,26 +66,24 @@ def name_tokens(name: str) -> tuple[str, ...]:
 
 
 # =========================================================
-# ÍNDICES
+# INDEXES
 # =========================================================
 
 def create_name_index(
     transfermarkt_players: pd.DataFrame,
 ) -> pd.DataFrame:
     """
-    Prepara a base Transfermarkt para matching.
+    Prepare the Transfermarkt table for matching.
 
-    Além das colunas de compatibilidade já usadas pelo projeto,
-    cria:
-        - first_name
-        - last_name
+    Besides the compatibility columns the project already uses, adds
+    first_name and last_name.
     """
 
     df = transfermarkt_players.copy()
 
     if "name" not in df.columns:
         raise ValueError(
-            "A base Transfermarkt tem de conter a coluna 'name'."
+            "The Transfermarkt table must have a 'name' column."
         )
 
     normalized = (
@@ -115,9 +113,9 @@ def _build_indexes(
     transfermarkt_players: pd.DataFrame,
 ):
     """
-    Cria índices O(1) para exact, first+last e tokens.
+    Build O(1) indexes for exact name, first+last and tokens.
 
-    Os índices são mantidos em dicionários Python leves.
+    The indexes are plain Python dicts.
     """
 
     if (
@@ -302,7 +300,7 @@ def match_players(
     statsbomb_players,
     transfermarkt_players: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Faz matching em lote de vários jogadores."""
+    """Batch matching of several players."""
 
     return _match_many(
         statsbomb_players,
@@ -314,7 +312,7 @@ def enrich_scouting_table(
     scouting_table: pd.DataFrame,
     transfermarkt_players: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Junta métricas StatsBomb com dados Transfermarkt."""
+    """Join StatsBomb metrics with Transfermarkt data."""
 
     market = _match_many(
         scouting_table.index,

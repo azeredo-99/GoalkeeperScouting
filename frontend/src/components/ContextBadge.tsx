@@ -35,9 +35,9 @@ export function ContextBadge({
   );
 }
 
-// Discreto de propósito -- a fonte é uma nota de proveniência, não uma
-// segunda hierarquia visual. Só aparece para FBref (StatsBomb continua
-// a ser o caso base, sem badge, ver PlayerProfile.tsx/ScoutingReport.tsx).
+// Low-key on purpose -- the source is a provenance note, not a second
+// visual hierarchy. Shown only for FBref (StatsBomb is the base case,
+// with no badge; see PlayerProfile.tsx/ScoutingReport.tsx).
 export function SourceBadge() {
   return (
     <span

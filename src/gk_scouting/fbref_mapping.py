@@ -1,32 +1,30 @@
 """
 gk_scouting.fbref_mapping
 --------------------------
-Transformação pura (sem I/O de rede nem de BD) das estatísticas de
-guarda-redes do FBref (tabela "Goalkeeping" básica, via `soccerdata`,
-CSVs em data/raw/fbref/2024-25/) para o schema de `gk_performances`.
+Pure transformation (no network or database I/O) of FBref goalkeeper
+statistics (the basic "Goalkeeping" table, via `soccerdata`, CSVs in
+data/raw/fbref/2024-25/) into the `gk_performances` schema.
 
-Âmbito deliberadamente limitado ao que a tabela `keeper` do soccerdata
-1.9.1 realmente contém -- `keeper_adv` não existe nesta versão (ver
-auditoria prévia). Os campos de Sweeping/Distribution não têm
-equivalente nesta fonte e ficam sempre `None`, nunca `0` -- ausência de
-dado não é o mesmo que mau desempenho (mesmo princípio de metrics.py).
+Deliberately limited to what soccerdata 1.9.1's `keeper` table contains --
+`keeper_adv` is not available in that version. Sweeping/Distribution
+fields have no equivalent in this source and are always `None`, never `0`
+-- missing data is not poor performance (same rule as metrics.py).
 
-Diferenças de definição registadas, não escondidas:
+Definition differences, recorded rather than hidden:
 
-* `shots_faced` (StatsBomb, metrics.py) = remates enquadrados + não
-  enquadrados. Aqui vem de `SoTA` (Shots on Target Against) -- SÓ
-  remates enquadrados. Mesmo nome, métrica diferente.
-* `save_pct`: para um jogador com uma só linha (um só clube na época),
-  usa-se o `Save%` já calculado pela própria FBref, sem o recalcular --
-  a fórmula deles pode tratar casos-limite (ex. grandes penalidades) de
-  forma ligeiramente diferente da nossa e não vale a pena fingir
-  precisão que não temos. Só se recalcula quando agregamos duas linhas
-  do mesmo jogador (ver `aggregate_multi_club_rows`), porque nesse caso
-  não existe um único `Save%` da FBref que sirva -- duas percentagens
-  de amostras diferentes não são combináveis por média direta.
+* `shots_faced` (StatsBomb, metrics.py) = shots on target + off target.
+  Here it comes from `SoTA` (Shots on Target Against) -- shots on target
+  ONLY. Same name, different metric.
+* `save_pct`: for a player with one row (one club in the season), FBref's
+  own `Save%` is used as is -- their formula may treat edge cases (e.g.
+  penalties) slightly differently from ours, and there is no point
+  pretending to a precision we do not have. It is only recalculated when
+  two rows of the same player are combined (see
+  `aggregate_multi_club_rows`), because then no single FBref `Save%`
+  applies -- two percentages from different samples cannot be averaged.
 
-É por isto que `gk_performances.source` existe: mesmo os campos com
-"correspondência direta" ao StatsBomb não são a mesma métrica.
+That is why `gk_performances.source` exists: even fields that "map
+directly" to StatsBomb are not the same metric.
 """
 
 from pathlib import Path
@@ -35,15 +33,15 @@ import pandas as pd
 
 SOURCE = "fbref"
 
-# IDs sintéticos -- fora da gama de competition_id/season_id que o
-# StatsBomb Open Data usa (o maior competition_id real é 1267). Um
-# season_id só, partilhado pelas 5 ligas, tal como o StatsBomb já
-# reutiliza um season_id entre competições do mesmo ano (ex.: season_id
-# 27 = 2015/16 para La Liga/Premier League/Serie A/Ligue 1).
+# Synthetic IDs -- outside the competition_id/season_id range StatsBomb
+# Open Data uses (the largest real competition_id is 1267). A single
+# season_id shared by the 5 leagues, just as StatsBomb reuses a season_id
+# across competitions of the same year (e.g. season_id 27 = 2015/16 for
+# La Liga/Premier League/Serie A/Ligue 1).
 FBREF_SEASON_ID = 900001
 FBREF_SEASON_NAME = "2024/2025"
 
-# Chave = valor da coluna "league" nos CSVs (vem do soccerdata).
+# Key = value of the "league" column in the CSVs (from soccerdata).
 FBREF_COMPETITIONS = {
     "ENG-Premier League": (900001, "Premier League"),
     "ESP-La Liga": (900002, "La Liga"),
@@ -52,10 +50,10 @@ FBREF_COMPETITIONS = {
     "FRA-Ligue 1": (900005, "Ligue 1"),
 }
 
-# Nome do ficheiro (ver fetch_fbref_gk_2024_25.py) -> valor da coluna
-# "league" dentro desse CSV. Evita adivinhar o nome do ficheiro a partir
-# do dicionário acima -- os dois vocabulários (nome de ficheiro vs.
-# código de liga do soccerdata) são propositadamente independentes.
+# File name (see fetch_fbref_gk_2024_25.py) -> value of the "league" column
+# inside that CSV. Avoids guessing the file name from the dict above -- the
+# two vocabularies (file name vs. soccerdata league code) are independent
+# on purpose.
 RAW_CSV_FILES = [
     "ENG_Premier_League_keeper.csv",
     "ESP_La_Liga_keeper.csv",
@@ -64,18 +62,18 @@ RAW_CSV_FILES = [
     "FRA_Ligue_1_keeper.csv",
 ]
 
-# Colunas somadas ao agregar um jogador com mais do que um clube na
-# mesma época. `Save%` e `CS%` ficam de fora de propósito -- são
-# derivadas, recalculam-se depois da soma (ver aggregate_multi_club_rows).
+# Columns summed when combining a player with more than one club in the
+# same season. `Save%` and `CS%` are left out on purpose -- they are
+# derived and recalculated after the sum (see aggregate_multi_club_rows).
 _SUMMABLE_COLUMNS = [
     "MP", "Starts", "90s", "GA", "SoTA", "Saves", "W", "D", "L",
     "PKatt", "PKA", "PKsv", "PKm", "Min",
 ]
 
-# Colunas finais que este módulo garante preencher em todas as linhas
-# que devolve -- exatamente as que já existem em GKPerformance, mais
-# `source`. As de Sweeping/Distribution aparecem aqui só para deixar
-# explícito que são sempre None nesta fonte (ver _NEVER_AVAILABLE).
+# Final columns this module fills in every row it returns -- exactly those
+# in GKPerformance, plus `source`. Sweeping/Distribution are listed only to
+# make it explicit that they are always None for this source (see
+# _NEVER_AVAILABLE_FIELDS).
 GK_PERFORMANCE_COLUMNS = [
     "minutes", "shots_faced", "shots_saved", "goals_conceded", "save_pct",
     "shots_faced_p90", "expected_goals_conceded", "goals_prevented",
@@ -87,9 +85,9 @@ GK_PERFORMANCE_COLUMNS = [
     "pass_success_pct", "avg_pass_length", "long_ball_pct", "source",
 ]
 
-# Campos que esta fonte nunca preenche. Lista à parte para que, ao ler
-# o código, fique claro que é uma decisão (tabela `keeper_adv` da FBref
-# não disponível nesta versão do soccerdata) e não um esquecimento.
+# Fields this source never fills. A separate list so it is clear, reading
+# the code, that this is a decision (FBref's `keeper_adv` table is not
+# available in this soccerdata version), not an oversight.
 _NEVER_AVAILABLE_FIELDS = [
     "sweeper_actions", "sweeper_actions_p90", "avg_distance_from_goal",
     "max_distance_from_goal", "total_passes", "pass_success_pct",
@@ -106,19 +104,15 @@ _NEVER_AVAILABLE_FIELDS = [
 
 def load_raw_keeper_csv(path) -> pd.DataFrame:
     """
-    Lê um CSV produzido por `fetch_fbref_gk_2024_25.py`, respeitando o
-    cabeçalho real de duas linhas (grupo + métrica, ex. "Playing Time" /
-    "Min") e o índice (league, season, team, player) que o soccerdata
-    produz.
+    Read a CSV produced by `fetch_fbref_gk_2024_25.py`, honouring its real
+    two-row header (group + metric, e.g. "Playing Time" / "Min") and the
+    (league, season, team, player) index soccerdata writes.
 
-    `header=0` simples corrompe isto em colunas "Unnamed: N" -- foi
-    assim que a auditoria inicial leu os CSVs errado antes de se
-    confirmar a estrutura real linha a linha.
+    A plain `header=0` turns this into "Unnamed: N" columns.
 
-    A coluna "Save%" existe duas vezes no ficheiro (uma em
-    "Performance", a percentagem de defesas; outra em "Penalty Kicks",
-    a percentagem de penalties defendidos) -- desambiguadas aqui para
-    "Save%" e "PK_Save%" respetivamente.
+    The "Save%" column appears twice in the file (once under
+    "Performance", the save percentage; once under "Penalty Kicks", the
+    share of penalties saved) -- renamed here to "Save%" and "PK_Save%".
     """
     df = pd.read_csv(path, header=[0, 1], index_col=[0, 1, 2, 3])
 
@@ -137,7 +131,7 @@ def load_raw_keeper_csv(path) -> pd.DataFrame:
 
 
 def load_all_raw_keeper_csvs(directory) -> pd.DataFrame:
-    """Lê e concatena os 5 CSVs das big-5 ligas a partir de `directory`."""
+    """Read and concatenate the 5 big-league CSVs in `directory`."""
     directory = Path(directory)
     frames = [load_raw_keeper_csv(directory / name) for name in RAW_CSV_FILES]
     return pd.concat(frames, ignore_index=True)
@@ -145,24 +139,21 @@ def load_all_raw_keeper_csvs(directory) -> pd.DataFrame:
 
 def aggregate_multi_club_rows(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Junta as linhas de um jogador que mudou de clube a meio da época
-    2024/25 numa só. A tabela `keeper` do FBref não devolve uma linha
-    agregada para estes casos (confirmado na auditoria: Brice Samba,
-    Lens -> Rennes, Ligue 1; Elia Caprile e Simone Scuffet,
-    Cagliari <-> Napoli, Serie A -- casos reais nos dados, não
-    hipotéticos).
+    Merge into one the rows of a player who changed club during 2024/25.
+    FBref's `keeper` table has no combined row for these cases (real cases
+    in the data: Brice Samba, Lens -> Rennes, Ligue 1; Elia Caprile and
+    Simone Scuffet, Cagliari <-> Napoli, Serie A).
 
-    Estratégia (aprovada explicitamente, não inventada aqui):
-    - soma os totais brutos em `_SUMMABLE_COLUMNS`;
-    - NÃO soma nem tira média de `Save%`/`PK_Save%` -- ficam marcadas
-      como recalculadas depois (ver `_recompute_save_pct`), porque a
-      média de duas percentagens de amostras diferentes não é a
-      percentagem combinada correta;
-    - `team` fica "Multiple clubs" só para leitura humana -- nunca é
-      usado como chave em lado nenhum desta pipeline.
+    Approach:
+    - sum the raw totals in `_SUMMABLE_COLUMNS`;
+    - do NOT sum or average `Save%`/`PK_Save%` -- they are recalculated
+      afterwards (see `_recompute_save_pct`), because the average of two
+      percentages from different samples is not the combined percentage;
+    - `team` becomes "Multiple clubs", for human reading only -- it is
+      never used as a key anywhere in this pipeline.
 
-    Um jogador com uma só linha na época passa por esta função
-    inalterado (grupo de tamanho 1).
+    A player with one row in the season passes through unchanged (group
+    of size 1).
     """
     df = df.copy()
     df["_n_teams"] = df.groupby(["league", "season", "player"])["team"].transform("nunique")
@@ -177,10 +168,9 @@ def aggregate_multi_club_rows(df: pd.DataFrame) -> pd.DataFrame:
     summed = grouped[_SUMMABLE_COLUMNS].sum()
     summed["team"] = "Multiple clubs"
 
-    # Colunas de identidade que não fazem sentido somar (nation/pos/age/
-    # born) -- fica o primeiro valor observado, só para não perder a
-    # coluna; nenhuma delas é usada a jusante no mapping para
-    # GKPerformance.
+    # Identity columns that make no sense to sum (nation/pos/age/born) --
+    # keep the first value seen, so the column is not lost. Of these, only
+    # `born` is used downstream (by the player alias rules).
     passthrough_cols = [c for c in multi.columns if c not in _SUMMABLE_COLUMNS and c not in ("league", "season", "player", "team")]
     first_values = grouped[passthrough_cols].first()
     aggregated = summed.merge(first_values, on=["league", "season", "player"])
@@ -192,15 +182,14 @@ def aggregate_multi_club_rows(df: pd.DataFrame) -> pd.DataFrame:
 
 def _recompute_save_pct(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Recalcula `Save%` a partir de `Saves`/`SoTA` já somados -- só usada
-    para linhas agregadas (ver aggregate_multi_club_rows). Confirmado
-    nos dados reais que Saves == SoTA - GA (ex. Raya: SoTA=120,
-    Saves=86, GA=34), por isso Saves/SoTA*100 é a mesma fórmula que a
-    FBref usa por linha, só aplicada aos totais somados.
+    Recalculate `Save%` from the summed `Saves`/`SoTA` -- only for combined
+    rows (see aggregate_multi_club_rows). The real data confirms Saves ==
+    SoTA - GA (e.g. Raya: SoTA=120, Saves=86, GA=34), so Saves/SoTA*100 is
+    the same formula FBref uses per row, applied to the summed totals.
 
-    `None` quando SoTA somado é 0 -- nunca 0%, pelo mesmo motivo que
-    metrics.py nunca transforma "sem remates enquadrados" em "0% de
-    defesas" (ver shot_stopping_metrics).
+    `None` when the summed SoTA is 0 -- never 0%, for the same reason
+    metrics.py never turns "no shots on target" into "0% saves" (see
+    shot_stopping_metrics).
     """
     df = df.copy()
     df["Save%"] = df.apply(
@@ -218,18 +207,17 @@ def _shots_faced_p90(shots_faced, minutes):
 
 def fbref_row_to_gk_performance(row: pd.Series) -> dict:
     """
-    Converte uma linha já agregada (ver `aggregate_multi_club_rows`)
-    para exatamente as colunas de `GKPerformance` que esta fonte pode
-    preencher, mais `player`/`competition_id`/`season_id` (chave) e
-    `source`.
+    Convert a combined row (see `aggregate_multi_club_rows`) into exactly
+    the `GKPerformance` columns this source can fill, plus
+    `player`/`competition_id`/`season_id` (key) and `source`.
 
-    Os campos de Sweeping/Distribution ficam sempre `None`
-    (`_NEVER_AVAILABLE_FIELDS`) -- não existem na tabela `keeper` básica
-    do FBref (ver docstring do módulo).
+    Sweeping/Distribution fields are always `None`
+    (`_NEVER_AVAILABLE_FIELDS`) -- they are not in FBref's basic `keeper`
+    table (see the module docstring).
     """
     league = row["league"]
     if league not in FBREF_COMPETITIONS:
-        raise ValueError(f"Liga FBref desconhecida: {league!r} -- confirma FBREF_COMPETITIONS.")
+        raise ValueError(f"Unknown FBref league: {league!r} -- check FBREF_COMPETITIONS.")
     competition_id, _ = FBREF_COMPETITIONS[league]
 
     minutes = float(row["Min"])
@@ -257,13 +245,11 @@ def fbref_row_to_gk_performance(row: pd.Series) -> dict:
 
 def build_fbref_table(directory) -> pd.DataFrame:
     """
-    Pipeline completo (mas sem I/O de BD): lê os 5 CSVs de `directory`,
-    agrega jogadores multi-clube, mapeia para o schema de
-    `gk_performances`, e devolve uma tabela indexada por
-    (player, competition_id, season_id) -- a mesma forma que
-    `build_scouting_table(..., context_columns=...)` produz para o
-    StatsBomb, para poder reutilizar `db.ingest.table_to_records` sem
-    alterações.
+    Full pipeline (but no database I/O): read the 5 CSVs in `directory`,
+    combine multi-club players, map to the `gk_performances` schema, and
+    return a table indexed by (player, competition_id, season_id) -- the
+    same shape `build_scouting_table(..., context_columns=...)` produces
+    for StatsBomb, so `db.ingest.table_to_records` can be reused unchanged.
     """
     raw = load_all_raw_keeper_csvs(directory)
     aggregated = aggregate_multi_club_rows(raw)

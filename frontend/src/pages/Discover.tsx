@@ -47,8 +47,8 @@ const EMPTY_FILTERS = {
   minLongBallPct: "" as number | "",
 };
 
-// Atalhos para quem abre a demo pela primeira vez sem saber que nomes
-// existem nos dados -- todos com vários contextos (StatsBomb + FBref).
+// Shortcuts for someone opening the demo for the first time without
+// knowing which names are in the data -- all with several contexts.
 const EXAMPLE_KEEPERS = ["Jan Oblak", "Manuel Neuer", "Thibaut Courtois", "Gianluigi Buffon"];
 
 export function Discover() {
@@ -71,23 +71,22 @@ export function Discover() {
   const [competitions, setCompetitions] = useState<NamedOption[]>([]);
   const [seasons, setSeasons] = useState<NamedOption[]>([]);
 
-  // "Scouting profile" -- opt-in, "None" por omissão. Só afeta o modo
-  // "Discover by profile": quando ativo, cada resultado ganha
-  // `scoutingMatch` (calculado no backend, ver discover_players) e o
-  // sort "Scouting Match" fica disponível. Pode chegar pré-selecionado
-  // vindo de /scouting-profiles ("Use profile") -- tanto para um
-  // predefinido como para um perfil custom do scout (localStorage).
+  // "Scouting profile" -- opt-in, "None" by default. Only affects the
+  // "Discover by profile" mode: when active, each result gets
+  // `scoutingMatch` (computed in the backend, see discover_players) and the
+  // "Scouting Match" sort becomes available. It can arrive pre-selected
+  // from /scouting-profiles ("Use profile") -- for a built-in profile or
+  // a custom one (localStorage).
   const [scoutingProfiles, setScoutingProfiles] = useState<ScoutingProfile[]>([]);
   const [scoutingProfileId, setScoutingProfileId] = useState<string>(searchParams.get("scouting_profile") ?? "");
   const customProfiles = useCustomProfiles();
 
-  // `scoutingProfileId` identifica UM perfil entre duas listas de
-  // proveniência diferente (predefinidos do backend vs. custom do
-  // scout, ambos guardados por id). Resolvido aqui, uma vez, para que
-  // runDiscover nunca tenha de adivinhar de onde veio o id -- e para
-  // que um id que já não existe em lado nenhum (ex.: perfil custom
-  // apagado entretanto) seja detetável em vez de silenciosamente
-  // enviado como "sem perfil".
+  // `scoutingProfileId` names ONE profile across two lists from different
+  // places (built-in from the backend vs. the scout's custom ones, both
+  // stored by id). Resolved here, once, so runDiscover never has to guess
+  // where the id came from -- and so an id that no longer exists anywhere
+  // (e.g. a custom profile deleted since) is detected instead of being
+  // sent silently as "no profile".
   const selectedBuiltInProfile = useMemo(
     () => scoutingProfiles.find((p) => p.id === scoutingProfileId) ?? null,
     [scoutingProfiles, scoutingProfileId]
@@ -139,10 +138,10 @@ export function Discover() {
     });
   }, [entities, sortOptions, sortKey, sortDir]);
 
-  // Guarda contra race conditions: se o utilizador escrever depressa,
-  // várias pesquisas ficam pendentes ao mesmo tempo. Só o resultado da
-  // ÚLTIMA pesquisa disparada pode atualizar o ecrã -- uma resposta
-  // antiga a chegar depois de uma mais recente é descartada.
+  // Guard against race conditions: if the user types fast, several
+  // searches are pending at once. Only the result of the LAST search fired
+  // may update the screen -- an old response arriving after a newer one is
+  // discarded.
   const searchSeq = useRef(0);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 

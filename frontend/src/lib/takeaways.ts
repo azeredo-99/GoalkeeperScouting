@@ -2,13 +2,13 @@ import type { BenchmarkResponse, PerformanceRow } from "../api/types";
 import { formatPct, formatRateP90 } from "./format";
 import { sampleSize } from "../components/ContextBadge";
 
-// Partilhado entre Player Profile e Scouting Report -- as duas páginas
-// mostram exatamente as mesmas frases para o mesmo contexto, nunca
-// lógica duplicada que possa divergir. Cada frase é factual sobre
-// dados que já existem noutro sítio da página (a amostra, valores em
-// falta, cobertura do benchmark) -- nunca um julgamento de futebol
-// ("bom", "fraco", "elite"). Não há população de comparação global,
-// por isso não há base para uma opinião, só para descrever a evidência.
+// Shared by the Player Profile and the Scouting Report -- both pages show
+// exactly the same sentences for the same context, never duplicated logic
+// that could drift apart. Each sentence states a fact about data shown
+// elsewhere on the page (the sample, missing values, benchmark coverage)
+// -- never a football judgement ("good", "weak", "elite"). There is no
+// global comparison population, so there is no basis for an opinion, only
+// for describing the evidence.
 export function buildTakeaways(
   active: PerformanceRow,
   contextsCount: number,

@@ -46,10 +46,10 @@ export interface DiscoverFilters {
   minPassSuccessPct?: number;
   minLongBallPct?: number;
   scoutingProfileId?: string;
-  // Definição completa de um perfil criado/editado pelo scout no browser
-  // (localStorage, ver lib/customScoutingProfiles.ts) -- o backend nunca
-  // guarda isto, só o reavalia por pedido, tal como os predefinidos.
-  // Tem prioridade sobre `scoutingProfileId` quando ambos são passados.
+  // Full definition of a profile the scout created or edited in the
+  // browser (localStorage, see lib/customScoutingProfiles.ts) -- the
+  // backend never stores it, it only evaluates it per request, like the
+  // built-in ones. Takes priority over `scoutingProfileId` when both are sent.
   customProfile?: ScoutingProfile;
 }
 

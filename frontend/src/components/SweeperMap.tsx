@@ -1,9 +1,8 @@
-// Placeholder honesto -- não há dados de localização de eventos
-// disponíveis em lado nenhum do pipeline (avgDistanceFromGoal/
-// maxDistanceFromGoal são escalares, não coordenadas), por isso o mapa
-// nunca teve nem pode ter uma versão "com dados": mostra sempre este
-// aviso. Extraído para partilhar exatamente o mesmo texto/estilo entre
-// o Player Profile e o Scouting Report.
+// Honest placeholder -- the API sends no per-event locations
+// (avgDistanceFromGoal/maxDistanceFromGoal are single values, not
+// coordinates), so the map always shows this notice. Kept in one
+// component so the Player Profile and the Scouting Report share exactly
+// the same text and style.
 export function SweeperMap({ height = 180 }: { height?: number }) {
   return (
     <div

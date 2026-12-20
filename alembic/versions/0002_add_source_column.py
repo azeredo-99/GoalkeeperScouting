@@ -4,16 +4,15 @@ Revision ID: 0002
 Revises: 0001
 Create Date: 2026-09-13
 
-Adiciona `source` a `gk_performances` para distinguir explicitamente
-linhas calculadas a partir de eventos StatsBomb (evento a evento, via
-metrics.py) de linhas importadas de estatísticas já agregadas de outra
-fonte (ex.: FBref). As duas fontes definem métricas com o mesmo nome de
-forma diferente -- esta coluna existe para que nunca sejam misturadas
-num peer group de benchmark sem isso ser explícito.
+Adds `source` to `gk_performances` to tell apart rows computed from
+StatsBomb events (event by event, via metrics.py) and rows imported from
+another source's aggregated statistics (e.g. FBref). The two sources
+define some metrics with the same name in different ways -- this column
+exists so they are never mixed in a benchmark peer group without saying so.
 
-Backfill: todas as linhas existentes (todas StatsBomb) recebem
-"statsbomb" via server_default, para que a migração não perca
-proveniência de dados já gravados.
+Backfill: every existing row (all StatsBomb) gets "statsbomb" through
+server_default, so the migration does not lose the provenance of data
+already stored.
 """
 
 from typing import Sequence, Union

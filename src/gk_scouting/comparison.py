@@ -1,12 +1,10 @@
 """
-Funções puras para a página de Comparação (Fase 4 do roadmap de
-produto).
+Pure functions for the Compare page.
 
-Cada jogador na comparação mantém o seu próprio contexto
-(competition_id, season_id) -- nunca a linha agregada de mais minutos
-usada como fallback noutras páginas. Vivem fora de `streamlit_app.py`
-pela mesma razão que `presentation.py`/`discovery.py`: são testáveis
-sem Streamlit nem BD.
+Each player in the comparison keeps his own context (competition_id,
+season_id) -- never the most-minutes row used as a fallback on other
+pages. Kept separate for the same reason as `presentation.py` and
+`discovery.py`: testable without a UI or a database.
 """
 
 import pandas as pd
@@ -14,16 +12,15 @@ import pandas as pd
 
 def build_comparison_table(rows) -> pd.DataFrame:
     """
-    Junta as linhas de contexto escolhidas (uma por jogador, cada uma já
-    a linha específica de `(player_name, competition_id, season_id)`
-    selecionada para esse jogador) numa única tabela indexada por
-    `player_name` -- o formato que `plot_radar()` e a tabela de métricas
-    da comparação já esperam.
+    Put the chosen context rows (one per player, each already the row for
+    `(player_name, competition_id, season_id)` selected for that player)
+    into one table indexed by `player_name` -- the shape `plot_radar()`
+    and the comparison metric table expect.
 
-    `rows` é um iterável de `pd.Series` (uma por jogador, tipicamente
-    vinda de `player_context_rows`). Não recalcula nem agrega nada: é só
-    a montagem das linhas já escolhidas. Entradas `None` são ignoradas
-    (jogador sem linha correspondente).
+    `rows` is an iterable of `pd.Series` (one per player, usually from
+    `player_context_rows`). Nothing is recalculated or aggregated: it only
+    assembles rows already chosen. `None` entries are skipped (player
+    without a matching row).
     """
     valid_rows = [row for row in rows if row is not None]
 

@@ -1,20 +1,19 @@
 """
-Scouting Match -- "quão bem este guarda-redes encaixa nas preferências
-deste Scouting Profile?"
+Scouting Match -- "how well does this goalkeeper fit this Scouting
+Profile's preferences?"
 
-Isto NÃO é Similarity. Similarity (`similarity_engine.py`, inalterado)
-responde "que jogadores se parecem estatisticamente com este". Scouting
-Match responde "que jogadores correspondem ao que estou a procurar" --
-um conceito de scouting diferente, deliberadamente separado.
+This is NOT Similarity. Similarity (`similarity_engine.py`) answers "which
+players are statistically like this one". Scouting Match answers "which
+players fit what I am looking for" -- a different scouting question, kept
+separate on purpose.
 
-Princípio arquitetural (não negociável): um match é sempre
-PLAYER × PROFILE × CONTEXT. Nunca um "score do jogador" armazenado ou
-calculado independentemente de perfil e de amostra. A mesma chamada
-com o mesmo jogador mas perfil ou contexto diferentes pode (e deve
-poder) dar um resultado diferente.
+Design rule: a match is always PLAYER × PROFILE × CONTEXT. Never a
+"player score" stored or computed apart from a profile and a sample. The
+same player with a different profile or context can (and must be able
+to) give a different result.
 
-Puro, sem I/O -- recebe os valores já calculados por metrics.py (via a
-camada de apresentação existente), nunca os recalcula.
+Pure, no I/O -- receives values already computed by metrics.py (through
+the presentation layer), never recalculates them.
 """
 
 from dataclasses import dataclass
@@ -25,14 +24,14 @@ from .scouting_profiles import PREFERENCE_METRICS, ScoutingProfile
 @dataclass(frozen=True)
 class PreferenceEvaluation:
     """
-    Avaliação de uma preferência para um jogador específico.
+    Evaluation of one preference for one player.
 
-    `status` é sempre um destes três, nunca um quarto valor inventado:
-    - "matched": o valor existe e satisfaz o intervalo [minimum, maximum].
-    - "unmet": o valor existe mas está fora do intervalo.
-    - "insufficient_data": o jogador não tem valor para esta métrica
-      neste contexto -- NUNCA tratado como "unmet" (ausência de dados
-      não é mau desempenho).
+    `status` is always one of these three, never a fourth:
+    - "matched": the value exists and is within [minimum, maximum].
+    - "unmet": the value exists but is outside the range.
+    - "insufficient_data": the player has no value for this metric in
+      this context -- NEVER treated as "unmet" (missing data is not poor
+      performance).
     """
 
     metric: str
@@ -52,12 +51,12 @@ class ScoutingMatchResult:
     matched_count: int
     unmet_count: int
     insufficient_count: int
-    # Fração ponderada de preferências satisfeitas, calculada SÓ sobre as
-    # preferências com dados (nunca penaliza dados em falta). `None`
-    # quando nenhuma preferência ativada tem dados -- não existe base
-    # para calcular nada, por isso não se inventa um número.
-    # Secundário e explicável por construção (soma de pesos correspondidos
-    # a dividir pela soma de pesos avaliáveis) -- nunca um "rating".
+    # Weighted share of preferences met, computed ONLY over preferences
+    # with data (missing data is never penalised). `None` when no enabled
+    # preference has data -- there is nothing to compute from, so no
+    # number is made up. Secondary and explainable by construction (sum of
+    # matched weights divided by the sum of evaluable weights) -- never a
+    # "rating".
     match_score: float | None
     evaluated_weight: float
     total_weight: float
@@ -65,16 +64,16 @@ class ScoutingMatchResult:
 
 def match_player_to_profile(player, profile: ScoutingProfile) -> ScoutingMatchResult:
     """
-    Avalia `player` (um dict/Series com as chaves de
+    Evaluate `player` (a dict/Series with the keys of
     `scouting_profiles.PREFERENCE_METRICS` -- save_pct,
     sweeper_actions_p90, avg_distance_from_goal, pass_success_pct,
-    long_ball_pct, age, market_value_eur, minutes) contra as
-    preferências ativadas de `profile`.
+    long_ball_pct, age, market_value_eur, minutes) against the enabled
+    preferences of `profile`.
 
-    `context` (competition/season/minutes) já está implícito em
-    `player`: quem chama esta função é responsável por passar os
-    valores do CONTEXTO CERTO (nunca uma média entre seasons) -- esta
-    função não sabe nem precisa de saber de onde vieram.
+    The context (competition/season/minutes) is already implied by
+    `player`: the caller must pass the values of the RIGHT context (never
+    an average across seasons) -- this function does not know or need to
+    know where they came from.
     """
     evaluations: list[PreferenceEvaluation] = []
     matched = unmet = insufficient = 0

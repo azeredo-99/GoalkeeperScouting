@@ -42,10 +42,10 @@ export interface PerformanceMetrics {
   distribution: Distribution;
 }
 
-// "statsbomb" (eventos brutos) ou "fbref" (estatísticas já agregadas
-// pela FBref, época 2024/25). As duas fontes calculam algumas métricas
-// com o mesmo nome de forma diferente -- ver nota em Data Coverage.
-// Nunca combinadas num único peer group/cálculo sem isso ser explícito.
+// "statsbomb" (raw events) or "fbref" (statistics already aggregated by
+// FBref, season 2024/25). The two sources compute some metrics with the
+// same name in different ways -- see the note in Data Coverage. Never
+// combined in one peer group or calculation without saying so.
 export type DataSource = "statsbomb" | "fbref";
 
 export interface PerformanceRow {
@@ -66,10 +66,10 @@ export interface PerformanceRow {
   sourceName: string | null;
 }
 
-// Nunca inclui idade -- um jogador pode ter várias linhas de
-// desempenho (competições/épocas diferentes), e "idade" só faz
-// sentido ligada a UMA dessas épocas (ver PerformanceRow.age), nunca
-// como valor único ao nível do jogador.
+// Never includes age -- a player can have several performance rows
+// (different competitions/seasons), and "age" only makes sense tied to
+// ONE of those seasons (see PerformanceRow.age), never as a single
+// player-level value.
 export interface PlayerIdentity {
   playerName: string;
   club: string | null;

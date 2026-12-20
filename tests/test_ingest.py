@@ -147,7 +147,7 @@ def test_missing_index_shape_raises_a_clear_error():
         {"minutes": [90.0]},
         index=pd.Index(["Keeper"], name="player"),
     )
-    with pytest.raises(ValueError, match="índice esperado"):
+    with pytest.raises(ValueError, match="expected index"):
         table_to_records(table)
 
 
@@ -263,7 +263,7 @@ def test_upsert_statement_contains_a_row_per_record():
 
 
 def test_empty_records_raises_instead_of_building_an_empty_statement():
-    with pytest.raises(ValueError, match="Nenhum registo"):
+    with pytest.raises(ValueError, match="No records"):
         build_upsert_statement([])
 
 

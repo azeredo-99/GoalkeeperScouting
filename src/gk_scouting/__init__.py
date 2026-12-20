@@ -2,22 +2,27 @@
 gk_scouting
 -----------
 
-Biblioteca de scouting de guarda-redes a partir de dados StatsBomb Open Data
-e de contexto de mercado do Transfermarkt.
+Goalkeeper scouting library built on StatsBomb Open Data, FBref season
+statistics and Transfermarkt market context.
 
-Os módulos estão organizados por responsabilidade:
+Modules by responsibility:
 
-    data_loader       ingestão de eventos StatsBomb
-    metrics           agregação de eventos em métricas por guarda-redes
-    similarity_engine comparação de perfis e pesquisa de semelhantes
-    market_data       carregamento da base de valores de mercado
-    player_matching   ligação entre nomes StatsBomb e Transfermarkt
-    visuals           radar comparativo e mapa de saídas
-    readable_report   relatórios em texto para leitura humana
+    data_loader       StatsBomb event ingestion
+    open_data_slim    cached slim extraction of the raw open-data JSON
+    metrics           events -> per-goalkeeper metrics
+    benchmarking      percentiles against peers in the same context
+    similarity_engine profile comparison and similar-player search
+    market_data       Transfermarkt market data
+    player_matching   StatsBomb/FBref names -> Transfermarkt players
+    player_identity   one goalkeeper, one name across sources
+    fbref_mapping     FBref 2024/25 import
+    visuals           comparison radar and sweeper map
+    readable_report   plain-text reports
+    api               FastAPI app behind the React frontend
 
-Os pontos de entrada (`main.py`, `streamlit_app.py`,
-`download_extended_data.py`) vivem na raiz do repositório e consomem
-este pacote.
+The entry points (`main.py`, `streamlit_app.py`, `ingest_*.py`,
+`download_extended_data.py`, `scripts/`) live outside this package and
+use it.
 """
 
 __all__ = [

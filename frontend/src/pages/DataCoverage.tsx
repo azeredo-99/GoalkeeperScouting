@@ -23,10 +23,9 @@ const SOURCE_LABEL: Record<DataSource, string> = {
   fbref: "FBref",
 };
 
-// Vista interna -- não é uma página de marketing. Mostra exatamente o
-// que a base de dados contém, para que a equipa saiba onde o produto
-// já é fiável e onde ainda não é. Números reais só, sem "coverage
-// score" inventado.
+// Internal view -- not a marketing page. Shows exactly what the database
+// holds, so the team knows where the product is already reliable and
+// where it is not yet. Real numbers only, no made-up "coverage score".
 export function DataCoverage() {
   const [data, setData] = useState<DataCoverageResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,9 +42,9 @@ export function DataCoverage() {
 
   useEffect(load, []);
 
-  // Totais por fonte, calculados aqui a partir dos contextos já
-  // devolvidos -- nenhum número novo do backend, só uma soma do que já
-  // está na resposta (cada contexto já tem `source`, ver data_coverage.py).
+  // Totals per source, summed here from the contexts already returned --
+  // no new number from the backend, only a sum of what is in the response
+  // (each context already has `source`, see data_coverage.py).
   const sourceTotals = useMemo(() => {
     if (!data) return null;
     const totals: Record<DataSource, number> = { statsbomb: 0, fbref: 0 };

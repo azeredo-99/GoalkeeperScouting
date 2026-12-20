@@ -1,12 +1,11 @@
 import type { PerformanceMetrics } from "../api/types";
 import { NO_ACTIONS_LABEL, formatDistance, formatPct, formatRateP90 } from "../lib/format";
 
-// As mesmas três dimensões usadas em todo o produto (Player Profile,
-// Similarity) -- nunca um score novo, só os valores reais já calculados
-// agrupados por categoria. Usado como "scouting snapshot" (bloco
-// completo, um por jogador de referência) ou como tira compacta (lista
-// de candidatos), mas a mesma fonte de dados e a mesma leitura em
-// ambos os casos.
+// The same three dimensions used across the product (Player Profile,
+// Similarity) -- never a new score, only the real computed values grouped
+// by category. Used as a "scouting snapshot" (full block, one per
+// reference player) or as a compact strip (candidate list), with the same
+// data source and the same reading in both cases.
 export function DimensionSnapshot({ metrics }: { metrics: PerformanceMetrics }) {
   return (
     <div
@@ -67,9 +66,9 @@ function DimensionColumn({
   );
 }
 
-// Variante compacta para linhas de resultado (Similarity) -- os mesmos
-// valores brutos que alimentam o algoritmo, sem sub-score nem cor de
-// "bom/mau": o scout lê os números, não uma nota.
+// Compact variant for result rows (Similarity) -- the same raw values
+// that feed the algorithm, with no sub-score and no "good/bad" colour:
+// the scout reads the numbers, not a grade.
 export function DimensionInline({ metrics }: { metrics: PerformanceMetrics }) {
   return (
     <div style={{ display: "flex", gap: "var(--space-4)", flexWrap: "wrap", fontSize: 12 }}>

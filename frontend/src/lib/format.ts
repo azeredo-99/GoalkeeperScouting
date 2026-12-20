@@ -1,6 +1,6 @@
-// Formatação de apresentação apenas -- espelha gk_scouting.presentation
-// (nunca recalcula uma métrica, só decide como um valor já calculado é
-// mostrado). NaN/null nunca vira "0".
+// Presentation formatting only -- mirrors gk_scouting.presentation (never
+// recalculates a metric, only decides how a computed value is shown).
+// NaN/null never becomes "0".
 
 export const NO_ACTIONS_LABEL = "N/A — no recorded actions";
 
@@ -61,10 +61,9 @@ export function contextLabel(competitionName: string, seasonName: string): strin
   return `${competitionName} · ${seasonName}`;
 }
 
-// Um jogador pode não ter correspondência de mercado ou não ter clube
-// atual registado -- nenhum dos dois casos é "unknown" no sentido de
-// dado em falta por erro; é apenas informação que não temos. Nunca
-// inventamos um clube.
+// A player may have no market match or no current club on record --
+// neither case is missing data caused by an error; it is information we
+// do not have. We never invent a club.
 export const NO_CLUB_LABEL = "No current club";
 
 export function formatClub(club: string | null | undefined): string {

@@ -1,23 +1,22 @@
 """
-Scouting Profiles -- modelo de dados para "o que este scout procura".
+Scouting Profiles -- data model for "what this scout is looking for".
 
-Um Scouting Profile NÃO é uma classificação objetiva do jogador. É uma
-predefinição de scouting: um conjunto de preferências (métrica + peso +
-mínimo/máximo opcionais) que o scout define. `scouting_match.py` usa
-este modelo para avaliar UM jogador × UM contexto contra UM perfil --
-nunca o inverso, nunca um "score do jogador" independente de perfil.
+A Scouting Profile is NOT an objective rating of the player. It is a
+scouting preset: a set of preferences (metric + weight + optional
+minimum/maximum) the scout defines. `scouting_match.py` uses it to
+evaluate ONE player × ONE context against ONE profile -- never the other
+way round, never a "player score" apart from a profile.
 
-Puro, sem I/O, sem dependência de FastAPI/pandas -- testável isolado.
+Pure, no I/O, no FastAPI/pandas dependency -- testable on its own.
 """
 
 import json
 from dataclasses import dataclass, field
 
 
-# Chaves de preferência válidas -- todas already existentes no produto:
-# as 5 métricas de performance (mesmas colunas de gk_performances) mais
-# idade, valor de mercado e minutos (já disponíveis via a API existente,
-# nenhuma métrica nova).
+# Valid preference keys -- all already in the product: performance metrics
+# (same columns as gk_performances) plus age, market value and minutes
+# (already exposed by the API; no new metric).
 PREFERENCE_METRICS = {
     "save_pct": "Save %",
     "sweeper_actions_p90": "Sweeper actions /90",
@@ -33,12 +32,12 @@ PREFERENCE_METRICS = {
 @dataclass(frozen=True)
 class Preference:
     """
-    Uma preferência do scout sobre uma métrica.
+    One scout preference about one metric.
 
-    `enabled=False` significa que esta métrica não faz parte do perfil
-    (ignorada na avaliação, não "falhada"). `minimum`/`maximum` são
-    ambos opcionais -- um lado em aberto significa "sem limite nesse
-    sentido", nunca um valor escondido por omissão.
+    `enabled=False` means the metric is not part of the profile (ignored
+    in the evaluation, not "failed"). `minimum`/`maximum` are both
+    optional -- an open side means "no limit in that direction", never a
+    hidden default.
     """
 
     metric: str
@@ -49,20 +48,20 @@ class Preference:
 
     def __post_init__(self):
         if self.metric not in PREFERENCE_METRICS:
-            raise ValueError(f"Métrica de preferência desconhecida: '{self.metric}'")
+            raise ValueError(f"Unknown preference metric: '{self.metric}'")
         if self.weight < 0:
-            raise ValueError(f"O peso de '{self.metric}' não pode ser negativo (recebido: {self.weight}).")
+            raise ValueError(f"The weight of '{self.metric}' cannot be negative (got: {self.weight}).")
         if self.minimum is not None and self.maximum is not None and self.minimum > self.maximum:
             raise ValueError(
-                f"'{self.metric}': minimum ({self.minimum}) não pode ser maior que maximum ({self.maximum})."
+                f"'{self.metric}': minimum ({self.minimum}) cannot be greater than maximum ({self.maximum})."
             )
 
 
 @dataclass(frozen=True)
 class ScoutingProfile:
     """
-    Uma predefinição de scouting -- "o que estou a procurar", não "quão
-    bom é este jogador". `preferences` é indexado por chave de métrica.
+    A scouting preset -- "what I am looking for", not "how good is this
+    player". `preferences` is keyed by metric.
     """
 
     id: str
@@ -83,10 +82,10 @@ def _profile(profile_id: str, name: str, description: str, *prefs: Preference) -
     )
 
 
-# Três perfis de exemplo -- predefinições de scouting, não classificações
-# objetivas. Os valores de minimum/maximum são limiares de exemplo
-# razoáveis para o domínio (percentagens, metros, anos, minutos, euros),
-# não derivados de nenhuma população real -- o scout pode ajustá-los.
+# Three example profiles -- scouting presets, not objective ratings. The
+# minimum/maximum values are reasonable example thresholds for the domain
+# (percentages, yards, years, minutes, euros), not derived from any real
+# population -- the scout can adjust them.
 HIGH_LINE_SWEEPER = _profile(
     "high-line-sweeper",
     "High-Line Sweeper",
@@ -130,22 +129,20 @@ def get_profile(profile_id: str) -> ScoutingProfile | None:
 
 def parse_custom_profile(raw: str) -> ScoutingProfile:
     """
-    Constrói um ScoutingProfile a partir da definição enviada inline pelo
-    frontend (mesma forma que `_profile_dict()` em main.py produz) --
-    um perfil que o scout criou/editou no browser e que nunca é
-    persistido no servidor (ver customScoutingProfiles.ts no frontend:
-    localStorage é a fonte da verdade). O backend só o vê por pedido,
-    tal como reavalia os predefinidos a cada pedido -- nenhum estado
-    novo, nenhuma tabela nova.
+    Build a ScoutingProfile from the definition the frontend sends inline
+    (same shape `_profile_dict()` in api/main.py produces) -- a profile the
+    scout created or edited in the browser and that is never stored on
+    the server (see customScoutingProfiles.ts in the frontend: localStorage
+    is the source of truth). The backend only sees it per request, just
+    as it re-evaluates the built-in ones on each request -- no new state,
+    no new table.
 
-    Reaproveita inteiramente a validação já existente em
-    Preference/ScoutingProfile (metrica desconhecida, peso negativo,
-    minimum > maximum) -- não duplica regras.
+    Reuses the validation in Preference/ScoutingProfile (unknown metric,
+    negative weight, minimum > maximum) -- rules are not duplicated.
 
-    Levanta ValueError em qualquer entrada inválida ou vazia de
-    critérios úteis. Quem chamar isto (a API) tem de transformar isso
-    num erro explícito para o utilizador -- nunca num perfil "vazio"
-    aplicado silenciosamente.
+    Raises ValueError on any invalid input, or one with no usable
+    criteria. The caller (the API) must turn that into an explicit error
+    for the user -- never into an "empty" profile applied silently.
     """
     try:
         data = json.loads(raw)

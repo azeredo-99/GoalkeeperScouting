@@ -1,21 +1,16 @@
 """
-Modelo SQLAlchemy para `gk_performances`.
+SQLAlchemy model for `gk_performances`.
 
-Mapeia exatamente o output real e confirmado de
+Maps the output of
 `build_scouting_table(events, gk_events, gk_passes, context_columns=CONTEXT_COLUMNS)`
-(ver `gk_scouting.metrics`) -- nenhuma coluna aqui foi inventada; todas
-foram verificadas empiricamente a correr essa função sobre
-`data/events_extended.pkl`.
+(see `gk_scouting.metrics`) -- no column here is made up; each was checked
+by running that function on the event data.
 
-Decisão pendente (registada, não resolvida aqui): a chave de identidade do
-jogador é o NOME (`player_name`), não um `player_id` estável. O
-`player_id` do StatsBomb existe ao nível do evento (`gk_events`/
-`gk_passes`, desde o P0-5) mas é descartado pelos `groupby("player", ...)`
-internos de `metrics.py` antes de chegar à tabela final -- por isso não
-pode ser usado aqui sem alterar essa lógica, o que ficou fora do âmbito
-desta fase. Isto reintroduz o mesmo risco já apontado na auditoria
-original (M4: nomes homónimos colidem). Resolver quando a tabela
-`players` for criada.
+Player identity is the NAME (`player_name`), not a stable `player_id`.
+StatsBomb's `player_id` exists at event level but is dropped by the
+`groupby("player", ...)` calls inside `metrics.py` before the final
+table. The same goalkeeper spelt differently by two sources is handled
+by the alias list (see `player_identity.py`), not by this table.
 """
 
 from sqlalchemy import Float, Integer, PrimaryKeyConstraint, String
@@ -28,11 +23,11 @@ class Base(DeclarativeBase):
 
 class GKPerformance(Base):
     """
-    Uma linha = um guarda-redes, numa competição, numa época.
+    One row = one goalkeeper, in one competition, in one season.
 
-    Chave única: (player_name, competition_id, season_id) -- corresponde
-    exatamente ao índice `MultiIndex` que `build_scouting_table` produz
-    quando chamada com `context_columns=CONTEXT_COLUMNS`.
+    Unique key: (player_name, competition_id, season_id) -- the same as
+    the `MultiIndex` `build_scouting_table` produces when called with
+    `context_columns=CONTEXT_COLUMNS`.
     """
 
     __tablename__ = "gk_performances"
@@ -48,17 +43,17 @@ class GKPerformance(Base):
     competition_id: Mapped[int] = mapped_column(Integer, nullable=False)
     season_id: Mapped[int] = mapped_column(Integer, nullable=False)
 
-    # --- proveniência -----------------------------------------------------
-    # "statsbomb" (evento a evento, ver metrics.py) ou "fbref" (estatísticas
-    # já agregadas pela FBref/Sports Reference). As duas fontes calculam
-    # métricas com o mesmo nome de forma DIFERENTE -- esta coluna existe
-    # precisamente para nunca as misturar num peer group sem isso ser
-    # explícito. `ingest()` (db/ingest.py) marca sempre "statsbomb" antes de
-    # gravar; a ingestão FBref marca "fbref" na sua própria pipeline.
+    # --- provenance --------------------------------------------------------
+    # "statsbomb" (event by event, see metrics.py) or "fbref" (statistics
+    # already aggregated by FBref/Sports Reference). The two sources compute
+    # metrics with the same name DIFFERENTLY -- this column exists so they
+    # are never mixed in a peer group without saying so. `ingest()`
+    # (db/ingest.py) always sets "statsbomb" before writing; the FBref
+    # import sets "fbref" in its own pipeline.
     source: Mapped[str] = mapped_column(String, nullable=False, server_default="statsbomb")
 
-    # --- minutos (sempre presente: um jogador só aparece na tabela se
-    #     tiver minutos -- ver goalkeeper_minutes_by_match em metrics.py) --
+    # --- minutes (always present: a player is only in the table if he has
+    #     minutes -- see goalkeeper_minutes_by_match in metrics.py) --------
     minutes: Mapped[float] = mapped_column(Float, nullable=False)
 
     # --- shot stopping ----------------------------------------------------
@@ -80,10 +75,9 @@ class GKPerformance(Base):
     high_balls_punched: Mapped[float | None] = mapped_column(Float, nullable=True)
     high_ball_stop_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
 
-    # --- sweeper keeper -----------------------------------------------------
-    # Nullable por desenho: um guarda-redes que nunca saiu da baliza não
-    # aparece em sweeper_keeper_metrics() (ver M5/S3, ainda por resolver
-    # no domínio -- não é um bug de persistência).
+    # --- sweeper keeper ------------------------------------------------------
+    # Nullable by design: a goalkeeper who never left his line does not
+    # appear in sweeper_keeper_metrics() -- not a persistence bug.
     sweeper_actions: Mapped[float | None] = mapped_column(Float, nullable=True)
     avg_distance_from_goal: Mapped[float | None] = mapped_column(Float, nullable=True)
     max_distance_from_goal: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -93,7 +87,7 @@ class GKPerformance(Base):
     sweeper_outside_box_p90: Mapped[float | None] = mapped_column(Float, nullable=True)
     sweeper_claim_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
 
-    # --- distribuição -----------------------------------------------------
+    # --- distribution --------------------------------------------------------
     total_passes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     pass_success_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     avg_pass_length: Mapped[float | None] = mapped_column(Float, nullable=True)

@@ -1,18 +1,17 @@
 name: keep-alive
 
-# O plano gratuito do Render adormece o serviço sem tráfego, e o primeiro
-# visitante esperaria ~1 min pelo arranque. Um ping a cada 10 min mantém a
-# demo acordada (750 h/mês gratuitas chegam para um serviço 24/7).
-# Configurar: Settings -> Secrets and variables -> Actions -> Variables ->
-# DEMO_URL = https://<serviço>.onrender.com
+# Render's free plan puts the service to sleep when there is no traffic, and
+# the first visitor would wait ~1 min for it to start. A ping every 10 min
+# keeps the demo awake (750 free hours a month cover one service 24/7).
+# Setup: Settings -> Secrets and variables -> Actions -> Variables ->
+# DEMO_URL = https://<service>.onrender.com
 
 on:
-  # O GitHub avisa que execuções "schedule" podem atrasar-se em picos de
-  # carga, sobretudo nos minutos redondos (:00, :10, :20...) -- que é onde
-  # toda a gente agenda. Confirmámos isto na prática: as duas falhas reais
-  # deste workflow foram ambas precedidas por um intervalo de ~33-37 min
-  # sem ping (em vez dos ~10 min esperados), o triplo do normal. Um
-  # deslocamento (:03, :13, :23...) evita o minuto mais congestionado.
+  # GitHub warns that "schedule" runs can be delayed under load, above all
+  # on round minutes (:00, :10, :20...) -- where everyone schedules. We saw
+  # this in practice: both real failures of this workflow came after a gap
+  # of ~33-37 min without a ping (instead of ~10 min), three times the
+  # normal. An offset (:03, :13, :23...) avoids the busiest minute.
   schedule:
     - cron: "3-59/10 * * * *"
   workflow_dispatch:
@@ -22,28 +21,26 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ vars.DEMO_URL != '' }}
     steps:
-      # O Render (free tier) devolve um 502 de imediato enquanto o container
-      # ainda está a arrancar a frio -- não deixa a ligação pendente à espera.
-      # O backoff exponencial por omissão do curl (--retry N, sem --retry-delay)
-      # esgota-se em poucos segundos, muito antes de o arranque a frio (~20-40s,
-      # confirmado manualmente) terminar. --retry-delay fixa um intervalo
-      # constante entre tentativas e --retry-all-errors garante que também
-      # tentamos de novo em erros de rede transitórios, não só nos códigos
-      # HTTP retryable por omissão.
+      # Render (free tier) returns a 502 at once while the container is still
+      # cold-starting -- it does not hold the connection open. curl's default
+      # exponential backoff (--retry N, no --retry-delay) runs out in a few
+      # seconds, long before the cold start (~20-40 s, checked by hand) ends.
+      # --retry-delay sets a constant gap between attempts, and
+      # --retry-all-errors also retries transient network errors, not only
+      # the HTTP codes curl retries by default.
       #
-      # 300s (5 min) de orçamento de retries: confirmámos nos logs do Render
-      # que, quando o GitHub atrasa o agendamento e o serviço adormece a
-      # fundo, o container pode demorar vários minutos só a COMEÇAR a
-      # arrancar (não é só o arranque em si, que demora ~10s) -- 180s não
-      # chegou em dois incidentes reais; 300s dá margem sem arriscar colidir
-      # com o próximo ping agendado 10 min depois.
+      # 300 s (5 min) retry budget: Render's logs showed that when GitHub
+      # delays the schedule and the service is deeply asleep, the container
+      # can take several minutes just to BEGIN starting (the start itself
+      # takes ~10 s) -- 180 s was not enough in two real incidents; 300 s
+      # leaves room without running into the next ping 10 min later.
       #
-      # Mesmo assim, quando o GitHub atrasa o agendamento 30+ min, o Render
-      # pode não responder dentro dos 5 min e o job falhava, enviando um email
-      # de "Run failed" a cada vez. Isso não é uma avaria da demo (ela acorda
-      # no pedido seguinte), por isso o ping passa a deixar só um aviso no
-      # resumo do workflow em vez de falhar.
+      # Even so, when GitHub delays the schedule by 30+ min, Render may not
+      # answer within 5 min, and the job used to fail and send a "Run failed"
+      # email each time. That is not a demo outage (it wakes on the next
+      # request), so the ping now leaves a warning in the workflow summary
+      # instead of failing.
       - run: |
           if ! curl -fsS --max-time 90 --retry 20 --retry-delay 10 --retry-max-time 300 --retry-all-errors "${{ vars.DEMO_URL }}/api/health"; then
-            echo "::warning::A demo não respondeu em 5 min (arranque a frio do Render após atraso do agendamento)."
+            echo "::warning::The demo did not answer within 5 min (Render cold start after a delayed schedule)."
           fi

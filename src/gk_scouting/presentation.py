@@ -1,27 +1,25 @@
 """
-Helpers de apresentação para o Player Profile -- puros, sem Streamlit.
+Presentation helpers for the Player Profile -- pure, no UI framework.
 
-Vivem fora de `streamlit_app.py` de propósito: esse script executa
-código com efeitos secundários ao ser importado (liga-se à BD via
-`load_data()`, chama a API do Streamlit), por isso não é seguro
-importá-lo em testes. Estas funções não têm esse problema -- só
-formatam ou selecionam valores já calculados; nunca recalculam uma
-métrica nem tocam na base de dados.
+Kept apart from `streamlit_app.py` on purpose: that script has side
+effects on import (connects to the database via `load_data()`, calls
+Streamlit), so it is not safe to import in tests. These functions only
+format or pick values already computed; they never recalculate a metric
+or touch the database.
 """
 
 import pandas as pd
 
-NO_ACTIONS_LABEL = "N/A — sem ações registadas"
+NO_ACTIONS_LABEL = "N/A — no recorded actions"
 
 
 def format_metric(value, fmt: str = "{:.1f}", suffix: str = "", empty: str = "N/A") -> str:
     """
-    Formata um valor de métrica para apresentação.
+    Format a metric value for display.
 
-    `NaN`/`None` NUNCA viram "0": ausência de dado é sempre apresentada
-    como ausência (`empty`), nunca como um valor calculado. É o caso
-    real de, por exemplo, `sweeper_actions` para um guarda-redes que
-    nunca saiu da baliza (ver M5/S3).
+    `NaN`/`None` NEVER become "0": missing data is always shown as missing
+    (`empty`), never as a computed value. That is the real case of, for
+    example, `sweeper_actions` for a goalkeeper who never left his line.
     """
     if pd.isna(value):
         return empty
@@ -47,28 +45,27 @@ def format_distance_m(value, empty: str = "N/A") -> str:
 
 def context_label(row) -> str:
     """
-    Rótulo legível de um contexto (competição/época/minutos).
+    Readable label for a context (competition/season/minutes).
 
-    Usa os IDs em bruto -- `gk_performances` não tem nomes de competição
-    (ver nota na Fase 2 sobre a tabela `competitions`, ainda por criar).
+    Uses the raw IDs -- `gk_performances` has no competition names (the
+    API resolves them).
     """
     return (
-        f"Competição #{int(row['competition_id'])} · "
-        f"Época #{int(row['season_id'])} · "
+        f"Competition #{int(row['competition_id'])} · "
+        f"Season #{int(row['season_id'])} · "
         f"{row['minutes']:.0f} min"
     )
 
 
 def player_context_rows(performances: pd.DataFrame, player_name: str | None) -> pd.DataFrame:
     """
-    Devolve as linhas de `performances` para `player_name`, ordenadas
-    pela amostra mais fiável primeiro (mais minutos).
+    Return the rows of `performances` for `player_name`, most reliable
+    sample first (most minutes).
 
-    Não agrega nada: cada linha continua a ser um
-    (player_name, competition_id, season_id) distinto -- é a base do
-    seletor de contexto no Player Profile. Um `player_name` inexistente
-    ou `None` devolve um DataFrame vazio (mesmas colunas), nunca lança
-    exceção.
+    Aggregates nothing: each row stays a distinct
+    (player_name, competition_id, season_id) -- the base of the Player
+    Profile's context selector. An unknown or `None` `player_name` returns
+    an empty DataFrame (same columns), never an exception.
     """
     if performances.empty or player_name is None:
         return performances.iloc[0:0]

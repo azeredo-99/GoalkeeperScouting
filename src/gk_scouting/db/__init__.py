@@ -2,7 +2,7 @@
 gk_scouting.db
 --------------
 
-Camada de persistência (PostgreSQL via SQLAlchemy). Fase 1 do roadmap de
-arquitetura: apenas a tabela `gk_performances`, sem repositório nem API
-ainda -- ver `models.py` para o schema e `config.py` para a ligação.
+Persistence layer (SQLAlchemy; PostgreSQL locally, SQLite in the demo):
+the `gk_performances` table -- see `models.py` for the schema, `config.py`
+for the connection and `repository.py` for reads.
 """
