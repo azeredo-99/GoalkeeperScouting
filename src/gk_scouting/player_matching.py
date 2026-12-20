@@ -9,6 +9,21 @@ import pandas as pd
 # NORMALIZAÇÃO
 # =========================================================
 
+_TRANSLITERATION = str.maketrans(
+    {
+        "ł": "l",
+        "ø": "o",
+        "ı": "i",
+        "đ": "d",
+        "ð": "d",
+        "þ": "th",
+        "ß": "ss",
+        "æ": "ae",
+        "œ": "oe",
+    }
+)
+
+
 def normalize_name(name: str) -> str:
     """Normaliza um nome para matching rápido e consistente."""
 
@@ -16,6 +31,10 @@ def normalize_name(name: str) -> str:
         return ""
 
     name = str(name).lower().strip()
+
+    # Letters that NFKD does not decompose would otherwise be deleted by
+    # the filter below ("łukasz fabiański" -> "ukasz fabianski").
+    name = name.translate(_TRANSLITERATION)
 
     name = unicodedata.normalize(
         "NFKD",
@@ -160,331 +179,123 @@ def _build_indexes(
 # MATCH INDIVIDUAL
 # =========================================================
 
-def _unique_row(
-    players: pd.DataFrame,
-    indices: Iterable,
-):
-    indices = list(dict.fromkeys(indices))
+def _match_indexed(normalized, players, exact_index, first_last_index, token_index):
+    """
+    Core matcher, shared by match_player() and match_players().
 
-    if len(indices) != 1:
-        return None
+    Returns (row or None, status), status in matched / ambiguous /
+    not_found. Order:
 
-    return players.loc[indices[0]]
+        1. exact normalized name, if it names one player;
+        2. Transfermarkt names whose tokens are all inside this name
+           (e.g. "Unai Simón" inside "Unai Simón Mendibil"). One such
+           player: matched. Two or more: ambiguous;
+        3. first + last token, if it names one player.
+
+    Step 2 runs before 3 on purpose. Spanish names carry two surnames
+    and the last one is the mother's: "Sergio Rochet Álvarez" holds both
+    "Sergio Rochet" (the right player, born 1993) and "Sergio Álvarez"
+    (a different keeper, born 1986). First + last alone picked the wrong
+    one. When the name holds two Transfermarkt players, there is no safe
+    choice, so it is left unmatched: a missing market value is better
+    than another player's.
+    """
+
+    if not normalized:
+        return None, "not_found"
+
+    exact = list(dict.fromkeys(exact_index.get(normalized, [])))
+    if len(exact) == 1:
+        return players.loc[exact[0]], "matched"
+
+    tokens = tuple(normalized.split())
+    if len(tokens) < 2:
+        return None, "ambiguous" if len(exact) > 1 else "not_found"
+
+    name_tokens_set = set(tokens)
+    candidates = set()
+    for token in name_tokens_set:
+        if len(token) >= 3:
+            candidates.update(token_index.get(token, []))
+
+    contained = [
+        idx
+        for idx in candidates
+        if len(set(players.at[idx, "name_tokens"])) >= 2
+        and set(players.at[idx, "name_tokens"]).issubset(name_tokens_set)
+    ]
+    contained_ids = list(dict.fromkeys(contained))
+
+    if len(contained_ids) > 1:
+        return None, "ambiguous"
+    if len(contained_ids) == 1:
+        return players.loc[contained_ids[0]], "matched"
+
+    first_last = list(dict.fromkeys(first_last_index.get((tokens[0], tokens[-1]), [])))
+    if len(first_last) == 1:
+        return players.loc[first_last[0]], "matched"
+    if len(first_last) > 1 or len(exact) > 1:
+        return None, "ambiguous"
+
+    return None, "not_found"
 
 
 def match_player(
     statsbomb_name: str,
     transfermarkt_players: pd.DataFrame,
 ):
-    """
-    Faz matching sem percorrer a BD inteira.
-
-    Ordem:
-        1. exact name
-        2. first + last
-        3. token subset
-        4. first + last entre candidatos de token
-    """
+    """Match one name (see _match_indexed). Returns the row or None."""
 
     if pd.isna(statsbomb_name):
         return None
 
-    normalized = normalize_name(
-        statsbomb_name
+    players, exact_index, first_last_index, token_index = _build_indexes(transfermarkt_players)
+    row, _ = _match_indexed(
+        normalize_name(statsbomb_name), players, exact_index, first_last_index, token_index
     )
-
-    if not normalized:
-        return None
-
-    (
-        players,
-        exact_index,
-        first_last_index,
-        token_index,
-    ) = _build_indexes(
-        transfermarkt_players
-    )
-
-    # -----------------------------------------------------
-    # 1. EXACT
-    # -----------------------------------------------------
-
-    exact = _unique_row(
-        players,
-        exact_index.get(
-            normalized,
-            [],
-        ),
-    )
-
-    if exact is not None:
-        return exact
-
-    tokens = tuple(
-        normalized.split()
-    )
-
-    if len(tokens) < 2:
-        return None
-
-    first = tokens[0]
-    last = tokens[-1]
-
-    # -----------------------------------------------------
-    # 2. FIRST + LAST
-    # -----------------------------------------------------
-
-    first_last = _unique_row(
-        players,
-        first_last_index.get(
-            (first, last),
-            [],
-        ),
-    )
-
-    if first_last is not None:
-        return first_last
-
-    # -----------------------------------------------------
-    # 3/4. TOKEN CANDIDATES
-    # -----------------------------------------------------
-
-    candidate_indices = set()
-
-    for token in set(tokens):
-        if len(token) < 3:
-            continue
-
-        candidate_indices.update(
-            token_index.get(
-                token,
-                [],
-            )
-        )
-
-    if not candidate_indices:
-        return None
-
-    # Primeiro tentar os candidatos cujo conjunto TM
-    # está contido no conjunto StatsBomb.
-    stats_tokens = set(tokens)
-    subset_matches = []
-
-    for idx in candidate_indices:
-
-        tm_tokens = set(
-            players.at[idx, "name_tokens"]
-        )
-
-        if (
-            len(tm_tokens) >= 2
-            and tm_tokens.issubset(stats_tokens)
-        ):
-            subset_matches.append(idx)
-
-    result = _unique_row(
-        players,
-        subset_matches,
-    )
-
-    if result is not None:
-        return result
-
-    # Última tentativa: first + last entre candidatos.
-    first_last_candidates = []
-
-    for idx in candidate_indices:
-
-        if (
-            players.at[idx, "first_name"] == first
-            and players.at[idx, "last_name"] == last
-        ):
-            first_last_candidates.append(idx)
-
-    return _unique_row(
-        players,
-        first_last_candidates,
-    )
+    return row
 
 
 # =========================================================
 # MATCH MULTIPLE
 # =========================================================
 
+_MARKET_FIELDS = (
+    "date_of_birth",
+    "current_club_name",
+    "market_value_in_eur",
+    "highest_market_value_in_eur",
+)
+
+
 def _match_many(
     statsbomb_players,
     transfermarkt_players: pd.DataFrame,
 ):
-    """
-    Matching em lote reutilizando os índices uma única vez.
-    """
+    """Batch matching, building the indexes once."""
 
-    players, exact_index, first_last_index, token_index = (
-        _build_indexes(
-            transfermarkt_players
-        )
-    )
+    players, exact_index, first_last_index, token_index = _build_indexes(transfermarkt_players)
 
     rows = []
-
-    for player in sorted(
-        {
-            value
-            for value in statsbomb_players
-            if not pd.isna(value)
-        }
-    ):
-
-        normalized = normalize_name(
-            player
+    for player in sorted({p for p in statsbomb_players if not pd.isna(p)}):
+        match, status = _match_indexed(
+            normalize_name(player), players, exact_index, first_last_index, token_index
         )
+        row = {
+            "statsbomb_name": player,
+            "transfermarkt_name": None if match is None else match.get("name"),
+            "player_id": None if match is None else match.get("player_id"),
+            "match_status": status,
+        }
+        for field in _MARKET_FIELDS:
+            row[field] = None if match is None else match.get(field)
+        rows.append(row)
 
-        match = None
-
-        if normalized:
-
-            # 1. Exact
-            match = _unique_row(
-                players,
-                exact_index.get(
-                    normalized,
-                    [],
-                ),
-            )
-
-            if match is None:
-
-                tokens = tuple(
-                    normalized.split()
-                )
-
-                if len(tokens) >= 2:
-
-                    first = tokens[0]
-                    last = tokens[-1]
-
-                    # 2. First + last
-                    match = _unique_row(
-                        players,
-                        first_last_index.get(
-                            (first, last),
-                            [],
-                        ),
-                    )
-
-                    # 3. Token candidates
-                    if match is None:
-
-                        candidate_indices = set()
-
-                        for token in set(tokens):
-
-                            if len(token) >= 3:
-
-                                candidate_indices.update(
-                                    token_index.get(
-                                        token,
-                                        [],
-                                    )
-                                )
-
-                        stats_tokens = set(tokens)
-                        subset_matches = []
-
-                        for idx in candidate_indices:
-
-                            tm_tokens = set(
-                                players.at[
-                                    idx,
-                                    "name_tokens",
-                                ]
-                            )
-
-                            if (
-                                len(tm_tokens) >= 2
-                                and tm_tokens.issubset(
-                                    stats_tokens
-                                )
-                            ):
-                                subset_matches.append(
-                                    idx
-                                )
-
-                        match = _unique_row(
-                            players,
-                            subset_matches,
-                        )
-
-                        # 4. First + last among candidates
-                        if match is None:
-
-                            first_last_candidates = [
-                                idx
-                                for idx
-                                in candidate_indices
-                                if (
-                                    players.at[
-                                        idx,
-                                        "first_name",
-                                    ]
-                                    == first
-                                    and
-                                    players.at[
-                                        idx,
-                                        "last_name",
-                                    ]
-                                    == last
-                                )
-                            ]
-
-                            match = _unique_row(
-                                players,
-                                first_last_candidates,
-                            )
-
-        if match is None:
-
-            rows.append(
-                {
-                    "statsbomb_name": player,
-                    "transfermarkt_name": None,
-                    "player_id": None,
-                    "date_of_birth": None,
-                    "current_club_name": None,
-                    "market_value_in_eur": None,
-                    "highest_market_value_in_eur": None,
-                    "match_status": "not_found",
-                }
-            )
-
-        else:
-
-            rows.append(
-                {
-                    "statsbomb_name": player,
-                    "transfermarkt_name": match.get(
-                        "name"
-                    ),
-                    "player_id": match.get(
-                        "player_id"
-                    ),
-                    "date_of_birth": match.get(
-                        "date_of_birth"
-                    ),
-                    "current_club_name": match.get(
-                        "current_club_name"
-                    ),
-                    "market_value_in_eur": match.get(
-                        "market_value_in_eur"
-                    ),
-                    "highest_market_value_in_eur": match.get(
-                        "highest_market_value_in_eur"
-                    ),
-                    "match_status": "matched",
-                }
-            )
-
-    return pd.DataFrame(rows)
+    columns = [
+        "statsbomb_name", "transfermarkt_name", "player_id",
+        *_MARKET_FIELDS, "match_status",
+    ]
+    return pd.DataFrame(rows, columns=columns)
 
 
 def match_players(

@@ -245,9 +245,14 @@ export function PlayerProfile() {
             <div style={{ fontSize: 18, fontWeight: 700 }}>{active.competitionName}</div>
             {active.source === "fbref" && <SourceBadge />}
           </div>
-          <div style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: "var(--space-3)" }}>
+          <div style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: active.sourceName ? 2 : "var(--space-3)" }}>
             {active.seasonName}
           </div>
+          {active.sourceName && (
+            <div style={{ fontSize: 12, color: "var(--color-text-tertiary)", marginBottom: "var(--space-3)" }}>
+              Listed as “{active.sourceName}” in {active.source === "fbref" ? "FBref" : "StatsBomb"}.
+            </div>
+          )}
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}>
             <div>
               <div className="label">Minutes</div>

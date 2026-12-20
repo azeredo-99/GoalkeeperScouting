@@ -61,6 +61,9 @@ export interface PerformanceRow {
   metrics: PerformanceMetrics;
   scoutingMatch?: ScoutingMatch;
   source: DataSource;
+  // Name used by this source when it differs from the display name
+  // (e.g. StatsBomb's "David de Gea Quintana"). See player_identity.py.
+  sourceName: string | null;
 }
 
 // Nunca inclui idade -- um jogador pode ter várias linhas de

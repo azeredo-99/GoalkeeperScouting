@@ -19,6 +19,7 @@ jogador para o motor de similaridade, que exige índice único).
 import math
 import os
 from functools import lru_cache
+from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
@@ -30,6 +31,7 @@ from statsbombpy import sb
 from gk_scouting.db.repository import load_gk_performances
 from gk_scouting.market_data import calculate_age, format_market_value, get_goalkeepers, season_reference_date
 from gk_scouting.player_matching import create_name_index, match_players
+from gk_scouting.player_identity import ALIAS_COLUMNS, apply_aliases
 from gk_scouting.discovery import (
     available_competitions,
     available_seasons,
@@ -74,18 +76,38 @@ app.add_middleware(
 # ---------------------------------------------------------------------------
 
 @lru_cache(maxsize=1)
+def _load_aliases() -> pd.DataFrame:
+    """data/demo/player_aliases.csv next to the snapshot (see player_identity)."""
+    path = Path(__file__).resolve().parents[3] / "data" / "demo" / "player_aliases.csv"
+    if not path.exists():
+        return pd.DataFrame(columns=ALIAS_COLUMNS)
+    return pd.read_csv(path)
+
+
 def _state():
-    performances = load_gk_performances()
+    # One goalkeeper, one name: FBref and StatsBomb spellings of the same
+    # player are merged under the FBref name (see player_identity). The
+    # name the source used stays in `source_name`.
+    performances = apply_aliases(load_gk_performances(), _load_aliases())
 
     market_df = get_goalkeepers()
     market_df = create_name_index(market_df)
 
-    matches = match_players(performances["player_name"].unique(), market_df)
+    # Market data is matched on every name a player is listed under, and
+    # kept under his display name: "David Raya Martin" cannot be matched
+    # safely, "David Raya" can.
+    matches = match_players(performances["source_name"].unique(), market_df).set_index("statsbomb_name")
     market_lookup = {}
-    for _, row in matches.iterrows():
-        if row["match_status"] != "matched":
+    for display, source in (
+        performances[["player_name", "source_name"]].drop_duplicates().itertuples(index=False)
+    ):
+        if display in market_lookup or source not in matches.index:
             continue
-        market_lookup[row["statsbomb_name"]] = row
+        row = matches.loc[source]
+        if row["match_status"] == "matched":
+            row = row.copy()
+            row["statsbomb_name"] = source
+            market_lookup[display] = row
 
     table = (
         performances.sort_values("minutes", ascending=False)
@@ -327,6 +349,9 @@ def _row_to_dict(row: pd.Series, market_lookup: dict) -> dict:
         # sempre mostrar de onde vem uma amostra em vez de apresentar as
         # duas fontes como indistinguíveis (ver fbref_mapping.py).
         "source": row.get("source", "statsbomb"),
+        # The name this source uses, when it differs from the display name
+        # (e.g. StatsBomb's "David de Gea Quintana" for "David de Gea").
+        "sourceName": row.get("source_name") if row.get("source_name") not in (None, row.get("player_name", row.name)) else None,
     }
 
 
