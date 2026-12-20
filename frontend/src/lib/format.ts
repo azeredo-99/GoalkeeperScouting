@@ -33,6 +33,12 @@ export function formatSigned(value: number | null | undefined, decimals = 2, emp
 export const GOALS_PREVENTED_HINT =
   "Expected goals from the on-target shots faced (StatsBomb xG, calibrated to this competition and season), minus goals conceded. Positive = fewer goals than an average goalkeeper in this league would concede. Penalties excluded. Not post-shot xG.";
 
+export const HIGH_BALLS_HINT =
+  "Opponent crosses and high passes (set pieces included) that ended inside this goalkeeper's penalty area while he was on the pitch.";
+
+export const SWEEPER_NO_SUCCESS_NOTE =
+  "StatsBomb only records a sweeper action when the keeper wins it (claim or clear), so there is no success rate.";
+
 export const formatDistance = (v: number | null | undefined, empty = "N/A") =>
   formatMetric(v, 1, " yd", empty);
 

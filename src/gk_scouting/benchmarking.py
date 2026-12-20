@@ -21,6 +21,8 @@ BENCHMARK_METRICS = [
     ("goals_prevented_p90", "goals_prevented_p90", "Goals prevented /90", "Shot Stopping"),
     ("sweeper_actions_p90", "sweeper_actions_p90", "Actions /90", "Sweeping"),
     ("avg_distance_from_goal", "avg_distance_from_goal", "Avg. distance", "Sweeping"),
+    ("sweeper_outside_box_p90", "sweeper_outside_box_p90", "Outside box /90", "Sweeping"),
+    ("high_ball_stop_pct", "high_ball_stop_pct", "High balls stopped", "Area"),
     ("pass_success_pct", "pass_success_pct", "Pass success", "Distribution"),
     ("long_ball_pct", "long_ball_pct", "Long ball %", "Distribution"),
 ]

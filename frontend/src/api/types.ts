@@ -14,6 +14,16 @@ export interface Sweeping {
   sweeperActionsP90: number | null;
   avgDistanceFromGoal: number | null;
   maxDistanceFromGoal: number | null;
+  actionsOutsideBox: number | null;
+  outsideBoxP90: number | null;
+  claimPct: number | null;
+}
+
+export interface AreaDominance {
+  highBallsFaced: number | null;
+  highBallsClaimed: number | null;
+  highBallsPunched: number | null;
+  highBallStopPct: number | null;
 }
 
 export interface Distribution {
@@ -26,6 +36,7 @@ export interface Distribution {
 export interface PerformanceMetrics {
   shotStopping: ShotStopping;
   sweeping: Sweeping;
+  area: AreaDominance;
   distribution: Distribution;
 }
 

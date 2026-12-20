@@ -289,7 +289,16 @@ EXPECTED_COLUMNS = [
     "pass_success_pct",
     "avg_pass_length",
     "long_ball_pct",
+    # Added deliberately (area dominance and sweeper detail, 2026-12-20).
+    # goals prevented only appears when Shot events are passed.
+    "high_balls_faced",
+    "high_balls_claimed",
+    "high_balls_punched",
+    "high_ball_stop_pct",
+    "sweeper_actions_outside_box",
+    "sweeper_claim_pct",
     "sweeper_actions_p90",
+    "sweeper_outside_box_p90",
     "shots_faced_p90",
 ]
 
@@ -303,10 +312,10 @@ def test_table_columns_are_exactly_the_expected_set(synthetic_table):
     assert list(synthetic_table.columns) == EXPECTED_COLUMNS
 
 
-def test_per_ninety_columns_are_limited_to_the_current_two(synthetic_table):
-    """Hoje só existem dois p90. Registado para o P0-2 decidir conscientemente."""
+def test_per_ninety_columns_are_limited_to_the_current_three(synthetic_table):
+    """Three p90 columns without Shot events (goals_prevented_p90 needs them)."""
     p90_columns = [c for c in synthetic_table.columns if c.endswith("_p90")]
-    assert p90_columns == ["sweeper_actions_p90", "shots_faced_p90"]
+    assert p90_columns == ["sweeper_actions_p90", "sweeper_outside_box_p90", "shots_faced_p90"]
 
 
 def test_index_is_the_player_name(synthetic_table):

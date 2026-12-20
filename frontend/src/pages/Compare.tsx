@@ -54,9 +54,18 @@ const GROUPS: { title: string; note?: string; metrics: MetricSpec[] }[] = [
     title: "Sweeping",
     note: "Absence of actions is not the same as zero.",
     metrics: [
+      { label: "Outside box /90", get: (r) => r.metrics.sweeping.outsideBoxP90, fmt: (v) => formatRateP90(v, NO_ACTIONS_LABEL) },
+      { label: "Kept the ball %", get: (r) => r.metrics.sweeping.claimPct, fmt: (v) => formatPct(v, NO_ACTIONS_LABEL) },
       { label: "Actions", get: (r) => r.metrics.sweeping.sweeperActions, fmt: (v) => formatCount(v, NO_ACTIONS_LABEL) },
       { label: "Actions /90", get: (r) => r.metrics.sweeping.sweeperActionsP90, fmt: (v) => formatRateP90(v, NO_ACTIONS_LABEL) },
       { label: "Avg. distance", get: (r) => r.metrics.sweeping.avgDistanceFromGoal, fmt: (v) => formatDistance(v, NO_ACTIONS_LABEL) },
+    ],
+  },
+  {
+    title: "Area dominance",
+    metrics: [
+      { label: "High balls faced", get: (r) => r.metrics.area.highBallsFaced, fmt: (v) => formatCount(v) },
+      { label: "High balls stopped %", get: (r) => r.metrics.area.highBallStopPct, fmt: (v) => formatPct(v) },
     ],
   },
   {

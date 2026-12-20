@@ -798,6 +798,254 @@ def xg_faced_metrics(
     )
 
 
+# ---------------------------------------------------------------------------
+# Area dominance (high balls into the box) and sweeper detail
+# ---------------------------------------------------------------------------
+
+# StatsBomb penalty area, from the attacking team's point of view (pitch
+# 120 x 80 yards, every event oriented left to right for its own team).
+PENALTY_AREA_X = 102.0
+PENALTY_AREA_Y = (18.0, 62.0)
+
+# Goalkeeper actions that take a high ball out of play for the attack.
+AREA_CLAIM_TYPES = ("Collected",)
+AREA_PUNCH_TYPES = ("Punch",)
+
+AREA_COLUMNS = (
+    "high_balls_faced",
+    "high_balls_claimed",
+    "high_balls_punched",
+    "high_ball_stop_pct",
+)
+
+SWEEPER_DETAIL_COLUMNS = (
+    "sweeper_actions_outside_box",
+    "sweeper_outside_box_p90",
+    "sweeper_claim_pct",
+)
+
+
+def _xy(series: pd.Series):
+    pairs = series.map(
+        lambda v: v if isinstance(v, (list, tuple, np.ndarray)) and len(v) == 2 else (np.nan, np.nan)
+    )
+    return (
+        pd.to_numeric(pairs.map(lambda v: v[0]), errors="coerce"),
+        pd.to_numeric(pairs.map(lambda v: v[1]), errors="coerce"),
+    )
+
+
+def high_balls_into_box(events: pd.DataFrame) -> pd.DataFrame:
+    """
+    Crosses and high passes that end inside the opponent's penalty area.
+
+    These are the balls a goalkeeper can come for. Checked on the World
+    Cup 2022 data: of the 185 `Collected`/`Punch` goalkeeper events, every
+    one with a linked pass answers a cross or a high pass, and almost all
+    of those passes come from the other team. Set pieces (corners, free
+    kicks) are included: they are where most claims happen. Penalty
+    shoot-out events are excluded.
+    """
+
+    columns = ["id", "match_id", "team", "period", "minute"]
+
+    needed = {"type", "pass_end_location", "team", "period", "minute"}
+    if events.empty or not needed.issubset(events.columns):
+        return pd.DataFrame(columns=columns)
+
+    passes = events[
+        (events["type"] == "Pass")
+        & (events["period"] != SHOOTOUT_PERIOD)
+    ]
+
+    is_cross = (
+        passes["pass_cross"].eq(True)
+        if "pass_cross" in passes.columns
+        else pd.Series(False, index=passes.index)
+    )
+    is_high = (
+        passes["pass_height"].eq("High Pass")
+        if "pass_height" in passes.columns
+        else pd.Series(False, index=passes.index)
+    )
+
+    aerial = passes[is_cross | is_high]
+
+    if aerial.empty:
+        return pd.DataFrame(columns=columns)
+
+    end_x, end_y = _xy(aerial["pass_end_location"])
+
+    in_box = (
+        (end_x >= PENALTY_AREA_X)
+        & (end_y >= PENALTY_AREA_Y[0])
+        & (end_y <= PENALTY_AREA_Y[1])
+    )
+
+    return aerial.loc[in_box, [c for c in columns if c in aerial.columns]].reset_index(drop=True)
+
+
+def _keeper_intervals(events: pd.DataFrame, gk_events: pd.DataFrame) -> pd.DataFrame:
+    """(match, keeper, team, start, end) in regulation minutes."""
+
+    per_match = goalkeeper_minutes_by_match(events, gk_events)
+
+    if per_match.empty:
+        return pd.DataFrame(columns=["match_id", "player", "team", "start", "end"])
+
+    per_match = per_match.copy()
+    per_match["start"] = np.where(per_match["started"], 0.0, per_match["on"])
+    per_match["end"] = per_match["start"] + per_match["minutes"]
+
+    # The keeper's team in that match: the team on his own events.
+    teams = (
+        events.loc[events["player"].notna() & events["team"].notna(), ["match_id", "player", "team"]]
+        .drop_duplicates(subset=["match_id", "player"])
+    )
+
+    return per_match.merge(teams, on=["match_id", "player"], how="left")[
+        ["match_id", "player", "team", "start", "end"]
+    ]
+
+
+def area_dominance_metrics(
+    events: pd.DataFrame,
+    gk_events: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    How often a goalkeeper takes high balls into his box out of the game.
+
+        high_balls_faced   = opponent crosses/high passes ending in his
+                             penalty area while he was on the pitch
+        high_balls_claimed = his `Collected` events (catches), except
+                             dropped ones (outcome `Fail`)
+        high_balls_punched = his `Punch` events, except missed ones
+        high_ball_stop_pct = (claimed + punched) / faced * 100
+
+    Close to FBref's "crosses stopped %", but it also counts high balls
+    that are not flagged as crosses (long free kicks, balls from deep),
+    because the data shows keepers claim those as well. A keeper who
+    faced no high balls into the box has no percentage (NaN), never 0.
+    """
+
+    empty = pd.DataFrame(columns=list(AREA_COLUMNS))
+
+    balls = high_balls_into_box(events)
+    if balls.empty or gk_events.empty:
+        return empty
+
+    intervals = _keeper_intervals(events, gk_events)
+    if intervals.empty:
+        return empty
+
+    balls = balls.copy()
+    balls["clock"] = [
+        regulation_minute(period, minute)
+        for period, minute in zip(balls["period"], balls["minute"])
+    ]
+
+    # Each ball is faced by the keeper of the OTHER team who was on the
+    # pitch at that minute.
+    joined = balls.merge(
+        intervals.rename(columns={"team": "keeper_team"}),
+        on="match_id",
+        how="inner",
+    )
+    joined = joined[
+        (joined["keeper_team"] != joined["team"])
+        & (joined["clock"] >= joined["start"])
+        & (joined["clock"] <= joined["end"])
+    ]
+    # A ball exactly at a substitution minute counts once, for the
+    # keeper who was already on.
+    joined = joined.sort_values("start").drop_duplicates(subset="id", keep="first")
+
+    faced = joined.groupby("player", sort=False).size()
+
+    types = gk_events["goalkeeper_type"]
+    # A dropped catch or a missed punch (outcome `Fail`: 158 and 26 events
+    # across the dataset) did not stop the ball, so it is not counted.
+    outcome = (
+        gk_events["goalkeeper_outcome"]
+        if "goalkeeper_outcome" in gk_events.columns
+        else pd.Series(None, index=gk_events.index)
+    )
+    succeeded = outcome.ne("Fail")
+    claimed = (types.isin(AREA_CLAIM_TYPES) & succeeded).groupby(gk_events["player"], sort=False).sum()
+    punched = (types.isin(AREA_PUNCH_TYPES) & succeeded).groupby(gk_events["player"], sort=False).sum()
+
+    result = pd.DataFrame(
+        {
+            "high_balls_faced": faced,
+            "high_balls_claimed": claimed,
+            "high_balls_punched": punched,
+        }
+    )
+    result = result[result["high_balls_faced"].notna()]
+    result[["high_balls_claimed", "high_balls_punched"]] = (
+        result[["high_balls_claimed", "high_balls_punched"]].fillna(0.0)
+    )
+    result["high_ball_stop_pct"] = np.where(
+        result["high_balls_faced"] > 0,
+        (result["high_balls_claimed"] + result["high_balls_punched"])
+        / result["high_balls_faced"]
+        * 100,
+        np.nan,
+    )
+
+    return result[list(AREA_COLUMNS)]
+
+
+def sweeper_detail_metrics(gk_events: pd.DataFrame) -> pd.DataFrame:
+    """
+    Where and how a goalkeeper sweeps.
+
+        sweeper_actions_outside_box = `Keeper Sweeper` actions outside his
+                                      own penalty area (the high-line
+                                      signal: leaving the box to defend
+                                      space behind the back line)
+        sweeper_claim_pct           = share of sweeper actions where he
+                                      kept the ball (`Claim`) rather than
+                                      clearing it (`Clear`)
+
+    There is no success rate. In StatsBomb Open Data every `Keeper
+    Sweeper` event has the outcome `Claim` or `Clear` (3,501 of 3,501
+    across the 13 contexts in this project): a keeper who comes
+    out and loses the duel is not recorded as a sweeper action, so a
+    "success %" would always be 100%. The p90 rate is added in
+    _finalize_table, which knows the minutes.
+    """
+
+    empty = pd.DataFrame(columns=["sweeper_actions_outside_box", "sweeper_claim_pct"])
+
+    if gk_events.empty or "goalkeeper_type" not in gk_events.columns:
+        return empty
+
+    sweeper = gk_events[gk_events["goalkeeper_type"] == "Keeper Sweeper"].copy()
+    if sweeper.empty:
+        return empty
+
+    x = pd.to_numeric(sweeper["x"], errors="coerce")
+    y = pd.to_numeric(sweeper["y"], errors="coerce")
+
+    # Own penalty area: x <= 18, 18 <= y <= 62 (own goal at x = 0).
+    sweeper["outside_box"] = (x > 18.0) | (y < 18.0) | (y > 62.0)
+
+    outcome = sweeper.get("goalkeeper_outcome")
+    sweeper["is_claim"] = (
+        outcome.eq("Claim") if outcome is not None else False
+    )
+
+    grouped = sweeper.groupby("player", sort=False)
+
+    return pd.DataFrame(
+        {
+            "sweeper_actions_outside_box": grouped["outside_box"].sum().astype(float),
+            "sweeper_claim_pct": grouped["is_claim"].mean() * 100,
+        }
+    )
+
+
 def distribution_metrics(
     gk_passes: pd.DataFrame,
 ) -> pd.DataFrame:
@@ -864,7 +1112,7 @@ def distribution_metrics(
     )
 
 
-def _finalize_table(minutes, sweeper, shots, dist, xg=None) -> pd.DataFrame:
+def _finalize_table(minutes, sweeper, shots, dist, xg=None, extra=()) -> pd.DataFrame:
     """
     Junta as quatro peças de métricas numa única tabela por jogador.
 
@@ -879,6 +1127,8 @@ def _finalize_table(minutes, sweeper, shots, dist, xg=None) -> pd.DataFrame:
     if xg is not None:
         parts.append(xg)
 
+    parts.extend(extra)
+
     table = pd.concat(parts, axis=1)
 
     table.index.name = "player"
@@ -892,6 +1142,13 @@ def _finalize_table(minutes, sweeper, shots, dist, xg=None) -> pd.DataFrame:
         ),
         np.nan,
     )
+
+    if "sweeper_actions_outside_box" in table.columns:
+        table["sweeper_outside_box_p90"] = np.where(
+            table["minutes"] > 0,
+            table["sweeper_actions_outside_box"] / table["minutes"] * 90,
+            np.nan,
+        )
 
     if "goals_prevented" in table.columns:
         table["goals_prevented_p90"] = np.where(
@@ -966,8 +1223,12 @@ def build_scouting_table(
         shots_table = shot_stopping_metrics(gk_events)
         dist = distribution_metrics(gk_passes)
         xg = xg_faced_metrics(gk_events, shots) if shots is not None else None
+        extra = (
+            area_dominance_metrics(events, gk_events),
+            sweeper_detail_metrics(gk_events),
+        )
 
-        table = _finalize_table(minutes, sweeper, shots_table, dist, xg)
+        table = _finalize_table(minutes, sweeper, shots_table, dist, xg, extra)
 
         return table.sort_values(
             "minutes",
@@ -1011,7 +1272,12 @@ def build_scouting_table(
             shots_slice = shots[shots["match_id"].isin(match_ids)]
             xg = xg_faced_metrics(gk_events_slice, shots_slice)
 
-        slice_table = _finalize_table(minutes, sweeper, shots_table, dist, xg)
+        extra = (
+            area_dominance_metrics(events_slice, gk_events_slice),
+            sweeper_detail_metrics(gk_events_slice),
+        )
+
+        slice_table = _finalize_table(minutes, sweeper, shots_table, dist, xg, extra)
 
         if slice_table.empty:
             continue

@@ -26,6 +26,8 @@ import {
   formatDistance,
   formatSigned,
   GOALS_PREVENTED_HINT,
+  HIGH_BALLS_HINT,
+  SWEEPER_NO_SUCCESS_NOTE,
   formatMarketValue,
   formatPct,
   formatRateP90,
@@ -307,11 +309,20 @@ export function ScoutingReport() {
         <MetricCard label="Goals prevented /90" value={formatSigned(active.metrics.shotStopping.goalsPreventedP90)} hint="Goals prevented, normalised to a 90-minute rate." />
       </MetricGroup>
 
-      <MetricGroup title="Sweeping" note="Absence of actions is not the same as zero.">
-        <MetricCard label="Actions" value={formatCount(active.metrics.sweeping.sweeperActions, NO_ACTIONS_LABEL)} hint="Actions taken outside the box as a sweeper-keeper." />
+      <MetricGroup title="Sweeping" note={`Absence of actions is not the same as zero. ${SWEEPER_NO_SUCCESS_NOTE}`}>
+        <MetricCard label="Actions" value={formatCount(active.metrics.sweeping.sweeperActions, NO_ACTIONS_LABEL)} hint="Times the keeper came off his line to deal with a ball played behind or into the defence, inside or outside the box." />
         <MetricCard label="Actions /90" value={formatRateP90(active.metrics.sweeping.sweeperActionsP90, NO_ACTIONS_LABEL)} hint="Sweeper actions, normalised to a 90-minute rate." />
         <MetricCard label="Avg. distance" value={formatDistance(active.metrics.sweeping.avgDistanceFromGoal, NO_ACTIONS_LABEL)} hint="Average distance from goal for sweeper actions." />
         <MetricCard label="Max distance" value={formatDistance(active.metrics.sweeping.maxDistanceFromGoal, NO_ACTIONS_LABEL)} hint="Furthest sweeper action from goal in this sample." />
+        <MetricCard label="Outside box /90" value={formatRateP90(active.metrics.sweeping.outsideBoxP90, NO_ACTIONS_LABEL)} hint="Sweeper actions outside his own penalty area, per 90: the high-line signal." />
+        <MetricCard label="Kept the ball" value={formatPct(active.metrics.sweeping.claimPct, NO_ACTIONS_LABEL)} hint="Share of sweeper actions where he claimed the ball instead of clearing it." />
+      </MetricGroup>
+
+      <MetricGroup title="Area dominance" note="High balls into the box: crosses, corners, free kicks and long balls.">
+        <MetricCard label="High balls faced" value={formatCount(active.metrics.area.highBallsFaced)} hint={HIGH_BALLS_HINT} />
+        <MetricCard label="Claimed" value={formatCount(active.metrics.area.highBallsClaimed)} hint="High balls caught and held." />
+        <MetricCard label="Punched" value={formatCount(active.metrics.area.highBallsPunched)} hint="High balls punched away." />
+        <MetricCard label="Stopped %" value={formatPct(active.metrics.area.highBallStopPct)} hint="(Claimed + punched) / high balls faced." />
       </MetricGroup>
 
       <MetricGroup title="Distribution">

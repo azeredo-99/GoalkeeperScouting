@@ -79,7 +79,10 @@ _SUMMABLE_COLUMNS = [
 GK_PERFORMANCE_COLUMNS = [
     "minutes", "shots_faced", "shots_saved", "goals_conceded", "save_pct",
     "shots_faced_p90", "expected_goals_conceded", "goals_prevented",
-    "goals_prevented_p90", "sweeper_actions", "avg_distance_from_goal",
+    "goals_prevented_p90", "high_balls_faced", "high_balls_claimed",
+    "high_balls_punched", "high_ball_stop_pct", "sweeper_actions",
+    "sweeper_actions_outside_box", "sweeper_outside_box_p90",
+    "sweeper_claim_pct", "avg_distance_from_goal",
     "max_distance_from_goal", "sweeper_actions_p90", "total_passes",
     "pass_success_pct", "avg_pass_length", "long_ball_pct", "source",
 ]
@@ -94,6 +97,10 @@ _NEVER_AVAILABLE_FIELDS = [
     # The PSxG columns of the 2024/25 keepersadv export are empty, like
     # the sweeper/passing ones, so goals prevented is never available.
     "expected_goals_conceded", "goals_prevented", "goals_prevented_p90",
+    # Crosses (Opp/Stp/Stp%) are empty in the same export.
+    "high_balls_faced", "high_balls_claimed", "high_balls_punched",
+    "high_ball_stop_pct", "sweeper_actions_outside_box",
+    "sweeper_outside_box_p90", "sweeper_claim_pct",
 ]
 
 

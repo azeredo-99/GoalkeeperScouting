@@ -208,7 +208,16 @@ def _metrics_dict(row: pd.Series) -> dict:
             "sweeperActions": _clean(row.get("sweeper_actions")),
             "sweeperActionsP90": _clean(row.get("sweeper_actions_p90")),
             "avgDistanceFromGoal": _clean(row.get("avg_distance_from_goal")),
+            "actionsOutsideBox": _clean(row.get("sweeper_actions_outside_box")),
+            "outsideBoxP90": _clean(row.get("sweeper_outside_box_p90")),
+            "claimPct": _clean(row.get("sweeper_claim_pct")),
             "maxDistanceFromGoal": _clean(row.get("max_distance_from_goal")),
+        },
+        "area": {
+            "highBallsFaced": _clean(row.get("high_balls_faced")),
+            "highBallsClaimed": _clean(row.get("high_balls_claimed")),
+            "highBallsPunched": _clean(row.get("high_balls_punched")),
+            "highBallStopPct": _clean(row.get("high_ball_stop_pct")),
         },
         "distribution": {
             "passSuccessPct": _clean(row.get("pass_success_pct")),

@@ -74,6 +74,12 @@ class GKPerformance(Base):
     goals_prevented: Mapped[float | None] = mapped_column(Float, nullable=True)
     goals_prevented_p90: Mapped[float | None] = mapped_column(Float, nullable=True)
 
+    # --- area dominance (see metrics.area_dominance_metrics) -------------
+    high_balls_faced: Mapped[float | None] = mapped_column(Float, nullable=True)
+    high_balls_claimed: Mapped[float | None] = mapped_column(Float, nullable=True)
+    high_balls_punched: Mapped[float | None] = mapped_column(Float, nullable=True)
+    high_ball_stop_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+
     # --- sweeper keeper -----------------------------------------------------
     # Nullable por desenho: um guarda-redes que nunca saiu da baliza não
     # aparece em sweeper_keeper_metrics() (ver M5/S3, ainda por resolver
@@ -82,6 +88,10 @@ class GKPerformance(Base):
     avg_distance_from_goal: Mapped[float | None] = mapped_column(Float, nullable=True)
     max_distance_from_goal: Mapped[float | None] = mapped_column(Float, nullable=True)
     sweeper_actions_p90: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # See metrics.sweeper_detail_metrics.
+    sweeper_actions_outside_box: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sweeper_outside_box_p90: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sweeper_claim_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     # --- distribuição -----------------------------------------------------
     total_passes: Mapped[int | None] = mapped_column(Integer, nullable=True)

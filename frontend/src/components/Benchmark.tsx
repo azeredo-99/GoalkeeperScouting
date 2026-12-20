@@ -37,6 +37,8 @@ const VALUE_FORMATTERS: Record<string, (v: number | null) => string> = {
   goals_prevented_p90: (v) => formatSigned(v),
   sweeper_actions_p90: (v) => formatRateP90(v),
   avg_distance_from_goal: (v) => formatDistance(v),
+  sweeper_outside_box_p90: (v) => formatRateP90(v),
+  high_ball_stop_pct: (v) => formatPct(v),
   pass_success_pct: (v) => formatPct(v),
   long_ball_pct: (v) => formatPct(v),
 };

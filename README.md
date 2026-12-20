@@ -92,7 +92,8 @@ The Data Coverage page shows, per competition/season, how many goalkeepers the s
 
 - **Shot Stopping** — save %, shots faced/saved, goals conceded (shots that never forced a save are excluded from the save-% denominator), and **goals prevented**
 - **Goals prevented** — every StatsBomb save or goal event links to the exact shot it answers, so the app reads that shot's StatsBomb xG. StatsBomb xG is a pre-shot model fitted on *all* shots, and on-target shots score far more often than it predicts, so the on-target xG is calibrated once per competition/season (goals conceded ÷ on-target xG over all its goalkeepers). Goals prevented = calibrated expected goals − goals conceded: **goals saved compared with an average goalkeeper in the same league and season** (it sums to zero across the context). Penalties excluded. It accounts for chance quality, which save % does not, but it is not post-shot xG (PSxG): it doesn't know where in the goal the shot went. StatsBomb only — FBref rows stay `NULL`, because the 2024/25 export has no PSxG values. Example: at the 2022 World Cup, Diogo Costa saved only 66.7% of on-target shots but prevented about +3.2 goals, because the chances he faced were unusually good.
-- **Sweeping / Proactivity** — sweeper actions /90, average and max distance from goal for those actions
+- **Sweeping / Proactivity** — sweeper actions /90, average and max distance from goal, sweeper actions **outside the box** /90 (the high-line signal), and the share where the keeper kept the ball (claim) rather than clearing it. There is **no sweeper success rate**: across all 3,501 StatsBomb `Keeper Sweeper` events in this dataset, the outcome is always `Claim` or `Clear` — a keeper who comes out and loses is not recorded as a sweeper action, so a success % would always read 100%.
+- **Area dominance** — opponent crosses and high passes (set pieces included) that end in the keeper's penalty area while he is on the pitch, and how many he claimed or punched. Dropped catches and missed punches (outcome `Fail`) don't count as stops. Close to FBref's "crosses stopped %", but it also counts high balls not flagged as crosses, because keepers claim those too. Median across keepers with 1,800+ minutes: 6.7%.
 - **Distribution** — pass success %, average pass length, long-ball %
 
 **Units:** StatsBomb pitch coordinates are in yards (120 × 80), so every distance in the app (sweeper distance, pass length) is shown in yards; the long-ball threshold is 40 yards (about 37 m).
@@ -103,7 +104,7 @@ Minutes are computed from real lineup/substitution/red-card events, not estimate
 
 **FBref rows (2024/25) only ever populate Shot Stopping.** FBref's basic goalkeeping table has no equivalent to sweeper actions, defensive distance, or pass distribution, so those fields are `NULL` for FBref performances — never `0`, never estimated. A same-named metric isn't always the same definition either: StatsBomb's `shots_faced` counts every shot faced (on target or not); FBref's is `SoTA` (Shots on Target Against) only. The UI labels this explicitly on FBref performances rather than reusing the StatsBomb wording. FBref does publish an "Advanced Goalkeeping" table with sweeper/passing metrics, but the six columns this project would need from it (`#OPA`, `#OPA/90`, `AvgDist`, `Att (GK)`, `AvgLen`, `Launch%`) had zero non-null values across all 209 players in all five 2024/25 CSVs — FBref's source table returned those columns empty at the time of the 2024/25 export, confirmed by inspecting the raw scraped HTML cell-by-cell rather than assumed from the CSV alone. Rather than leave those fields unfilled with a guess, they stay `NULL`, exactly as this project's own rule requires: no invented approximation, ever.
 
-**Performance Benchmark** compares a goalkeeper only against peers in the *same competition and season* (≥450 minutes by default) on save %, goals prevented /90, sweeping and distribution, using percentile rank with tie handling. **Similarity** uses robust z-scores and a weighted exponential-decay function across six style metrics. **Scouting Match** evaluates one player, in one context, against one profile's preferences — always `matched` / `unmet` / `insufficient_data`, never a combined score presented as fact.
+**Performance Benchmark** compares a goalkeeper only against peers in the *same competition and season* (≥450 minutes by default) on save %, goals prevented /90, sweeping (incl. outside-box actions /90), high balls stopped % and distribution, using percentile rank with tie handling. **Similarity** uses robust z-scores and a weighted exponential-decay function across six style metrics. **Scouting Match** evaluates one player, in one context, against one profile's preferences — always `matched` / `unmet` / `insufficient_data`, never a combined score presented as fact.
 
 ## Tech Stack
 
@@ -165,8 +166,8 @@ alembic upgrade head
 python download_extended_data.py
 python ingest_performances.py
 
-# optional: rebuild the demo snapshot's goals-prevented columns from raw StatsBomb events
-python scripts/compute_xg_faced.py
+# optional: rebuild the demo snapshot's event-derived columns (goals prevented, area, sweeper detail) from raw StatsBomb events
+python scripts/compute_event_metrics.py
 
 uvicorn gk_scouting.api.main:app --app-dir src --port 8000
 ```
