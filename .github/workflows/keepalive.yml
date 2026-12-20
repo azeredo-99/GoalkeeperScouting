@@ -37,4 +37,13 @@ jobs:
       # arrancar (não é só o arranque em si, que demora ~10s) -- 180s não
       # chegou em dois incidentes reais; 300s dá margem sem arriscar colidir
       # com o próximo ping agendado 10 min depois.
-      - run: curl -fsS --max-time 90 --retry 20 --retry-delay 10 --retry-max-time 300 --retry-all-errors "${{ vars.DEMO_URL }}/api/health"
+      #
+      # Mesmo assim, quando o GitHub atrasa o agendamento 30+ min, o Render
+      # pode não responder dentro dos 5 min e o job falhava, enviando um email
+      # de "Run failed" a cada vez. Isso não é uma avaria da demo (ela acorda
+      # no pedido seguinte), por isso o ping passa a deixar só um aviso no
+      # resumo do workflow em vez de falhar.
+      - run: |
+          if ! curl -fsS --max-time 90 --retry 20 --retry-delay 10 --retry-max-time 300 --retry-all-errors "${{ vars.DEMO_URL }}/api/health"; then
+            echo "::warning::A demo não respondeu em 5 min (arranque a frio do Render após atraso do agendamento)."
+          fi
