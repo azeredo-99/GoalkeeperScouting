@@ -1,10 +1,10 @@
 import type { CSSProperties } from "react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { searchPlayers } from "../api/client";
-import type { PerformanceRow } from "../api/types";
+import { getPlayerBenchmark, searchPlayers } from "../api/client";
+import type { BenchmarkResponse, PerformanceRow } from "../api/types";
 import { groupByPlayer, pickPrimaryContext, type PlayerEntity } from "../lib/players";
-import { RadarChart } from "../components/RadarChart";
+import { PercentileRadar } from "../components/PercentileRadar";
 import { EmptyState, ErrorState, LoadingState } from "../components/States";
 import {
   NO_ACTIONS_LABEL,
@@ -19,18 +19,6 @@ import {
 
 const COLORS = ["#22936b", "#c98a3f", "#4f7cc9", "#a464c9"];
 const MAX_PLAYERS = 4;
-
-const RADAR_LABELS = ["Save %", "Sweeper /90", "Distance", "Pass %", "Long ball %"];
-
-function radarValues(row: PerformanceRow): number[] {
-  return [
-    row.metrics.shotStopping.savePct ?? NaN,
-    row.metrics.sweeping.sweeperActionsP90 ?? NaN,
-    row.metrics.sweeping.avgDistanceFromGoal ?? NaN,
-    row.metrics.distribution.passSuccessPct ?? NaN,
-    row.metrics.distribution.longBallPct ?? NaN,
-  ];
-}
 
 interface MetricSpec {
   label: string;
@@ -84,6 +72,8 @@ const GROUPS: { title: string; note?: string; metrics: MetricSpec[] }[] = [
     ],
   },
 ];
+
+const contextKey = (row: PerformanceRow) => `${row.playerName}|${row.competitionId}|${row.seasonId}`;
 
 interface Slot {
   playerName: string;
@@ -189,6 +179,22 @@ export function Compare() {
 
   const readySlots = slots.filter((s) => s.contexts && s.contexts.length > 0);
   const activeRows = readySlots.map((s) => s.contexts![s.contextIndex]);
+
+  // Percentiles for the radar, one request per player and context, kept
+  // for as long as the page is open. null = the request failed.
+  const [benchmarks, setBenchmarks] = useState<Record<string, BenchmarkResponse | null>>({});
+  const requested = useRef(new Set<string>());
+  useEffect(() => {
+    for (const row of activeRows) {
+      const key = contextKey(row);
+      if (requested.current.has(key)) continue;
+      requested.current.add(key);
+      getPlayerBenchmark(row.playerName, row.competitionId, row.seasonId)
+        .catch(() => null)
+        .then((result) => setBenchmarks((prev) => ({ ...prev, [key]: result })));
+    }
+  });
+  const benchmarksReady = activeRows.every((row) => contextKey(row) in benchmarks);
 
   const nameCounts = activeRows.reduce<Record<string, number>>((acc, p) => {
     acc[p.playerName] = (acc[p.playerName] ?? 0) + 1;
@@ -338,11 +344,18 @@ export function Compare() {
         <>
           <div style={{ marginBottom: "var(--space-6)" }}>
             <div className="section-title">Performance radar</div>
-            <RadarChart
-              labels={RADAR_LABELS}
-              series={activeRows.map((p, i) => ({ name: displayName(p), color: COLORS[i], values: radarValues(p) }))}
-              emptyMessage="Not enough recorded metrics for a radar in this comparison."
-            />
+            {benchmarksReady ? (
+              <PercentileRadar
+                players={activeRows.map((p) => ({
+                  name: displayName(p),
+                  // Same colour as the player's card, even if another slot failed to load.
+                  color: COLORS[slots.findIndex((s) => s.playerName === p.playerName)],
+                  benchmark: benchmarks[contextKey(p)],
+                }))}
+              />
+            ) : (
+              <LoadingState label="Loading radar…" />
+            )}
           </div>
 
           {GROUPS.map((group) => (

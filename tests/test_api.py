@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 import gk_scouting.api.main as api
 
 ROOT = Path(__file__).resolve().parents[1]
-CACHES = (api._state, api._competition_names, api._season_reference_dates, api._load_aliases)
+CACHES = (api._discover_rows, api._state, api._competition_names, api._season_reference_dates, api._load_aliases)
 
 
 def _market():
@@ -75,6 +75,40 @@ def test_requests_do_not_change_the_shared_data(client):
     client.get("/api/players/discover?scouting_profile_id=young-prospect")
     client.get("/api/similarity?target=Jan Oblak")
     pd.testing.assert_frame_equal(api._state()[0], before)
+
+
+def test_discover_rows_match_the_profile_rows(client):
+    """Discover answers from prebuilt rows: same content as the other endpoints."""
+    discover = client.get("/api/players/discover").json()["results"]
+    assert len(discover) == len(api._state()[0])
+    rows = client.get("/api/players/Jan Oblak/performances").json()["performances"]
+    key = lambda r: (r["competitionId"], r["seasonId"])  # noqa: E731
+    assert sorted((r for r in discover if r["playerName"] == "Jan Oblak"), key=key) == sorted(rows, key=key)
+
+
+def test_scouting_match_does_not_leak_into_the_next_discover(client):
+    matched = client.get("/api/players/discover?scouting_profile_id=young-prospect&competition_id=11").json()["results"]
+    assert matched and all("scoutingMatch" in r for r in matched)
+    # Each row gets its own match, not its neighbour's.
+    for r in matched[:5]:
+        alone = client.get(
+            f"/api/players/{r['playerName']}/scouting-match"
+            f"?competition_id={r['competitionId']}&season_id={r['seasonId']}&profile_id=young-prospect"
+        ).json()
+        assert r["scoutingMatch"] == alone
+
+    plain = client.get("/api/players/discover?competition_id=11").json()["results"]
+    assert not any("scoutingMatch" in r for r in plain)
+
+
+def test_discover_filters_combine(client):
+    rows = client.get("/api/players/discover?competition_id=11&season_id=27&min_minutes=900&min_save_pct=70").json()["results"]
+    assert rows
+    assert all(
+        r["competitionId"] == 11 and r["seasonId"] == 27 and r["minutes"] >= 900
+        and r["metrics"]["shotStopping"]["savePct"] >= 70
+        for r in rows
+    )
 
 
 # --- no dependency on the StatsBomb catalogue ------------------------------

@@ -12,7 +12,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const shortlistCount = useShortlist().length;
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh" }}>
+    <div className="app-shell">
       <aside
         className="app-sidebar"
         style={{
@@ -23,7 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           flexDirection: "column",
         }}
       >
-        <div style={{ marginBottom: "var(--space-7)" }}>
+        <div className="app-brand" style={{ marginBottom: "var(--space-7)" }}>
           <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: "0.02em" }}>GOALKEEPER</div>
           <div
             style={{
@@ -37,7 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <nav className="app-nav" aria-label="Main" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {navItems.map((item) => (
             <NavLink
               key={item.to}
@@ -84,7 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </NavLink>
         </nav>
 
-        <div style={{ marginTop: "auto", paddingTop: "var(--space-5)" }}>
+        <div className="app-sidebar-foot" style={{ marginTop: "auto", paddingTop: "var(--space-5)" }}>
           <NavLink
             to="/data-coverage"
             style={({ isActive }) => ({
@@ -95,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             Data coverage
           </NavLink>
-          <div style={{ fontSize: 11, color: "var(--color-text-tertiary)", lineHeight: 1.6, marginTop: 8 }}>
+          <div className="app-tagline" style={{ fontSize: 11, color: "var(--color-text-tertiary)", lineHeight: 1.6, marginTop: 8 }}>
             Professional goalkeeper
             <br />
             scouting intelligence.

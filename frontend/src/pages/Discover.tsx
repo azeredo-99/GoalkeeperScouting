@@ -35,6 +35,9 @@ const SCOUTING_MATCH_SORT_OPTION: { key: SortKey; label: string; get: (e: Player
   get: (e) => e.primary.scoutingMatch?.matchScore ?? null,
 };
 
+// Cards drawn at a time. An unfiltered Discover returns every goalkeeper.
+const PAGE_SIZE = 50;
+
 const EMPTY_FILTERS = {
   minMinutes: "" as number | "",
   maxAge: "" as number | "",
@@ -116,6 +119,9 @@ export function Discover() {
       .then((res) => setSeasons(res.seasons))
       .catch(() => setSeasons([]));
   }, [filters.competitionId]);
+
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  useEffect(() => setVisibleCount(PAGE_SIZE), [results, sortKey, sortDir]);
 
   const entities = useMemo(() => (results ? groupByPlayer(results) : null), [results]);
 
@@ -434,7 +440,7 @@ export function Discover() {
       {compareSelection.length > 0 && (
         <div
           className="card"
-          style={{ marginTop: "var(--space-4)", display: "flex", justifyContent: "space-between", alignItems: "center" }}
+          style={{ marginTop: "var(--space-4)", display: "flex", flexWrap: "wrap", gap: "var(--space-3)", justifyContent: "space-between", alignItems: "center" }}
         >
           <span style={{ fontSize: 13 }}>
             {compareSelection.length}/4 selected: {compareSelection.map((p) => p.playerName).join(", ")}
@@ -450,13 +456,16 @@ export function Discover() {
           style={{
             display: "flex",
             alignItems: "center",
+            flexWrap: "wrap",
             gap: 8,
             marginTop: "var(--space-5)",
             fontSize: 12,
             color: "var(--color-text-secondary)",
           }}
         >
-          <span>Sort by</span>
+          <span>
+            {sortedEntities.length} {sortedEntities.length === 1 ? "goalkeeper" : "goalkeepers"}. Sort by
+          </span>
           <select
             value={sortKey}
             onChange={(e) => setSortKey(e.target.value as SortKey)}
@@ -484,7 +493,7 @@ export function Discover() {
         )}
         {!loading &&
           !error &&
-          sortedEntities?.map((entity) => (
+          sortedEntities?.slice(0, visibleCount).map((entity) => (
             <PlayerResultCard
               key={entity.playerName}
               entity={entity}
@@ -493,6 +502,11 @@ export function Discover() {
               scoutingProfileId={scoutingProfileId || undefined}
             />
           ))}
+        {!loading && !error && sortedEntities && sortedEntities.length > visibleCount && (
+          <button onClick={() => setVisibleCount((n) => n + PAGE_SIZE)} style={{ ...secondaryBtn, alignSelf: "center" }}>
+            Show more ({sortedEntities.length - visibleCount} left)
+          </button>
+        )}
       </div>
     </div>
   );

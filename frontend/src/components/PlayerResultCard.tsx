@@ -57,7 +57,7 @@ export function PlayerResultCard({
       }}
     >
       <div style={{ minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: 10 }}>
           <span style={{ fontSize: 15, fontWeight: 700 }}>{entity.playerName}</span>
           <span style={{ fontSize: 13, color: "var(--color-text-secondary)" }}>{formatClub(primary.club)}</span>
           {primary.age != null && (
@@ -89,25 +89,25 @@ export function PlayerResultCard({
           rowGap: "var(--space-3)",
         }}
       >
-        <div style={{ textAlign: "right" }}>
+        <div className="result-stat">
           <div className="label">Current market value</div>
           <div className="tabular" style={{ fontWeight: 700 }}>
             {formatMarketValue(primary.marketValueEur)}
           </div>
         </div>
-        <div style={{ textAlign: "right" }}>
+        <div className="result-stat">
           <div className="label">Save %</div>
           <div className="tabular" style={{ fontWeight: 700 }}>
             {formatPct(primary.metrics.shotStopping.savePct)}
           </div>
         </div>
-        <div style={{ textAlign: "right" }}>
+        <div className="result-stat">
           <div className="label">Sweeper /90</div>
           <div className="tabular" style={{ fontWeight: 700 }}>
             {formatRateP90(primary.metrics.sweeping.sweeperActionsP90)}
           </div>
         </div>
-        <div style={{ textAlign: "right" }}>
+        <div className="result-stat">
           <div className="label">Pass %</div>
           <div className="tabular" style={{ fontWeight: 700 }}>
             {formatPct(primary.metrics.distribution.passSuccessPct)}

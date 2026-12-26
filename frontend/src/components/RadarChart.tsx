@@ -1,21 +1,14 @@
 interface Series {
   name: string;
   color: string;
-  values: number[]; // raw metric values, same order as `labels`
+  values: number[]; // 0-100, same order as `labels`
 }
 
-// Min-max scaling only to draw the polygon (same technique as
-// visuals.plot_radar) -- not a metric recalculation, only the projection
-// onto the chart's 0-1 axis.
-function normalizeAxis(values: number[]): number[] {
-  const finite = values.filter((v) => Number.isFinite(v));
-  if (finite.length === 0) return values.map(() => 0);
-  const min = Math.min(...finite);
-  const max = Math.max(...finite);
-  if (max === min) return values.map(() => 0.5);
-  return values.map((v) => (Number.isFinite(v) ? (v - min) / (max - min) : 0));
-}
+// Side room so the axis labels are never cut off.
+const LABEL_ROOM = 32;
 
+// Fixed 0-100 scale on every axis: the shape never depends on who else is
+// in the chart.
 export function RadarChart({
   labels,
   series,
@@ -59,24 +52,28 @@ export function RadarChart({
   const radius = size / 2 - 40;
   const angleFor = (i: number) => (Math.PI * 2 * i) / labels.length - Math.PI / 2;
 
-  const axesNormalized = labels.map((_, axisIndex) =>
-    normalizeAxis(series.map((s) => s.values[axisIndex]))
-  );
-
-  const safeCoord = (v: number) => (Number.isFinite(v) ? v : center);
-
-  const points = (seriesIndex: number) =>
-    labels
-      .map((_, axisIndex) => {
-        const norm = axesNormalized[axisIndex]?.[seriesIndex] ?? 0;
-        const r = norm * radius;
-        const angle = angleFor(axisIndex);
-        return `${safeCoord(center + r * Math.cos(angle))},${safeCoord(center + r * Math.sin(angle))}`;
+  const points = (values: number[]) =>
+    values
+      .map((value, i) => {
+        const r = (Math.max(0, Math.min(100, value)) / 100) * radius;
+        const angle = angleFor(i);
+        return `${center + r * Math.cos(angle)},${center + r * Math.sin(angle)}`;
       })
       .join(" ");
 
+  const description = series
+    .map((s) => `${s.name}: ${labels.map((label, i) => `${label} ${Math.round(s.values[i])}`).join(", ")}`)
+    .join(". ");
+
   return (
-    <svg width={size} height={size} style={{ maxWidth: "100%", height: "auto" }}>
+    <svg
+      width={size + 2 * LABEL_ROOM}
+      height={size}
+      viewBox={`${-LABEL_ROOM} 0 ${size + 2 * LABEL_ROOM} ${size}`}
+      role="img"
+      aria-label={`Percentile radar. ${description}`}
+      style={{ maxWidth: "100%", height: "auto", display: "block" }}
+    >
       {[0.25, 0.5, 0.75, 1].map((ratio) => (
         <polygon
           key={ratio}
@@ -101,8 +98,8 @@ export function RadarChart({
             key={label}
             x={lx}
             y={ly}
-            fontSize={10}
-            fill="var(--color-text-tertiary)"
+            fontSize={11}
+            fill="var(--color-text-secondary)"
             textAnchor="middle"
             dominantBaseline="middle"
           >
@@ -114,7 +111,7 @@ export function RadarChart({
       {series.map((s, si) => (
         <polygon
           key={`${s.name}-${si}`}
-          points={points(si)}
+          points={points(s.values)}
           fill={s.color}
           fillOpacity={0.14}
           stroke={s.color}

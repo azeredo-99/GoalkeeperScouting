@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getPlayerBenchmark, getPlayerProfile, getSimilarity } from "../api/client";
-import type { BenchmarkResponse, PerformanceRow, PlayerProfileResponse, SimilarityResponse } from "../api/types";
+import type { BenchmarkResponse, PlayerProfileResponse, SimilarityResponse } from "../api/types";
 import { SampleIndicator, SourceBadge } from "../components/ContextBadge";
 import { addToShortlist, removeFromShortlist, useIsShortlisted } from "../lib/shortlist";
 import { buildTakeaways } from "../lib/takeaways";
@@ -10,7 +10,7 @@ import { BackLink } from "../components/BackLink";
 import { BenchmarkSection } from "../components/Benchmark";
 import { DimensionSnapshot } from "../components/DimensionSnapshot";
 import { MetricCard, MetricGroup } from "../components/MetricGroup";
-import { RadarChart } from "../components/RadarChart";
+import { PercentileRadar } from "../components/PercentileRadar";
 import { SweeperMap } from "../components/SweeperMap";
 import { ErrorState, LoadingState } from "../components/States";
 import {
@@ -27,18 +27,6 @@ import {
   formatPct,
   formatRateP90,
 } from "../lib/format";
-
-const RADAR_LABELS = ["Save %", "Sweeper /90", "Distance", "Pass %", "Long ball %"];
-
-function radarValues(row: PerformanceRow): number[] {
-  return [
-    row.metrics.shotStopping.savePct ?? NaN,
-    row.metrics.sweeping.sweeperActionsP90 ?? NaN,
-    row.metrics.sweeping.avgDistanceFromGoal ?? NaN,
-    row.metrics.distribution.passSuccessPct ?? NaN,
-    row.metrics.distribution.longBallPct ?? NaN,
-  ];
-}
 
 export function PlayerProfile() {
   const { player } = useParams<{ player: string }>();
@@ -176,18 +164,11 @@ export function PlayerProfile() {
         </div>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: "var(--space-4)",
-          marginBottom: "var(--space-6)",
-        }}
-      >
+      <div className="two-columns" style={{ marginBottom: "var(--space-6)" }}>
         {/* CURRENT PLAYER INFORMATION */}
         <div className="card">
           <div className="section-title">Current player information</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "var(--space-3)" }}>
+          <div className="facts-grid">
             <div>
               <div className="label">Position</div>
               <div style={{ fontSize: 16, fontWeight: 700 }}>Goalkeeper</div>
@@ -389,14 +370,16 @@ export function PlayerProfile() {
       {/* VISUAL PROFILE -- secondary, never the hero of the page */}
       <div className="section-title">Visual profile</div>
       <div style={{ display: "flex", gap: "var(--space-6)", flexWrap: "wrap", marginBottom: "var(--space-6)" }}>
-        <div style={{ flex: "0 0 auto" }}>
+        <div style={{ flex: "0 1 auto", minWidth: 0 }}>
           <div style={{ fontSize: 11, color: "var(--color-text-tertiary)", marginBottom: 8 }}>Performance radar</div>
-          <RadarChart
-            labels={RADAR_LABELS}
-            series={[{ name: identity.playerName, color: "#22936b", values: radarValues(active) }]}
-            emptyMessage="Not enough recorded metrics for a radar in this sample."
-            size={220}
-          />
+          {benchmarkLoading ? (
+            <LoadingState label="Loading radar…" />
+          ) : (
+            <PercentileRadar
+              players={[{ name: identity.playerName, color: "#22936b", benchmark }]}
+              size={220}
+            />
+          )}
         </div>
         <div style={{ flex: "1 1 260px", maxWidth: 340 }}>
           <div style={{ fontSize: 11, color: "var(--color-text-tertiary)", marginBottom: 8 }}>Sweeper map</div>

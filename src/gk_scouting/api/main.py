@@ -25,7 +25,7 @@ from pathlib import Path
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from statsbombpy import sb
 
@@ -380,6 +380,24 @@ def _row_to_dict(row: pd.Series, market_lookup: dict) -> dict:
     }
 
 
+@lru_cache(maxsize=1)
+def _discover_rows():
+    """
+    (enriched performances, response row for each of them), built once.
+
+    Market data, ages and response rows never change while the process
+    runs, and building them for all 619 rows took most of Discover's time.
+    Read-only: Discover copies a row before adding a scouting match.
+    """
+    performances, _, market_lookup = _state()
+    enriched = enrich_with_market(performances, market_lookup, _season_reference_dates())
+    rows = {
+        (row["player_name"], row["competition_id"], row["season_id"]): _row_to_dict(row, market_lookup)
+        for _, row in enriched.iterrows()
+    }
+    return enriched, rows
+
+
 # ---------------------------------------------------------------------------
 # Competitions / Seasons
 # ---------------------------------------------------------------------------
@@ -445,8 +463,8 @@ def discover_players(
     scouting_profile_id: str | None = None,
     custom_profile: str | None = None,
 ):
-    performances, _, market_lookup = _state()
-    enriched = enrich_with_market(performances, market_lookup, _season_reference_dates())
+    _, _, market_lookup = _state()
+    enriched, rows = _discover_rows()
     candidates = filter_candidates(
         enriched,
         competition_id=competition_id,
@@ -480,15 +498,22 @@ def discover_players(
     else:
         profile = None
 
-    results = []
-    for _, row in candidates.iterrows():
-        result = _row_to_dict(row, market_lookup)
-        if profile is not None:
-            match = match_player_to_profile(_match_input(row, market_lookup), profile)
-            result["scoutingMatch"] = _match_result_dict(match)
-        results.append(result)
+    keys = candidates[["player_name", "competition_id", "season_id"]].itertuples(index=False, name=None)
+    results = [rows[key] for key in keys]
 
-    return {"results": results}
+    if profile is not None:
+        results = [
+            result
+            | {
+                "scoutingMatch": _match_result_dict(
+                    match_player_to_profile(_match_input(row, market_lookup), profile)
+                )
+            }
+            for result, (_, row) in zip(results, candidates.iterrows())
+        ]
+
+    # Already plain JSON values (see _clean): skips FastAPI's slow encoder.
+    return JSONResponse({"results": results})
 
 
 # ---------------------------------------------------------------------------
@@ -778,8 +803,7 @@ def _warm_up():
     # after a cold start does not pay that cost alone. A failure here does
     # not stop the startup -- the next request tries again.
     try:
-        _state()
-        _competition_names()
+        _discover_rows()  # loads _state() and the competition names too
     except Exception as exc:  # noqa: BLE001
         print(f"Aquecimento falhou (tenta-se no primeiro pedido): {exc}")
 

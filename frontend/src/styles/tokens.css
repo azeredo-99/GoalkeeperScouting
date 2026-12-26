@@ -103,8 +103,25 @@ button {
   overflow-x: auto;
 }
 
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
 .app-sidebar {
   width: 232px;
+}
+
+.two-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.facts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
 }
 
 .app-main-inner {
@@ -121,6 +138,99 @@ button {
   }
   .app-main-inner {
     padding: var(--space-4);
+  }
+}
+
+.result-stat {
+  text-align: right;
+}
+
+/* Phones: the sidebar becomes a top bar and side-by-side blocks stack.
+   `screen` only, so an A4 page (also narrow) keeps the desktop layout.
+   !important is needed where a component sets the same property inline. */
+@media screen and (max-width: 720px) {
+  .app-shell {
+    flex-direction: column;
+  }
+
+  .app-sidebar {
+    width: 100%;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) var(--space-4) 0 !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .app-brand {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 0 !important;
+  }
+
+  .app-sidebar-foot {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+
+  .app-sidebar-foot a {
+    display: inline-block;
+    padding: 13px 0;
+  }
+
+  .app-tagline {
+    display: none;
+  }
+
+  .app-nav {
+    order: 1;
+    width: 100%;
+    flex-direction: row !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .app-nav a {
+    flex: 1 0 auto;
+    padding: 13px 6px !important;
+    font-size: 12px !important;
+    gap: 6px;
+    justify-content: center !important;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .two-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .result-stat {
+    flex: 1 0 40%;
+    text-align: left;
+  }
+
+  .facts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card {
+    padding: var(--space-4);
+  }
+
+  button,
+  select,
+  input:not([type="checkbox"]):not([type="range"]) {
+    min-height: 44px;
+  }
+
+  /* Below 16px, iOS zooms the page when a field gets focus. */
+  select,
+  input,
+  textarea {
+    font-size: 16px !important;
   }
 }
 
