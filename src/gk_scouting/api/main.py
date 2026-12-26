@@ -85,7 +85,15 @@ def _load_aliases() -> pd.DataFrame:
     return pd.read_csv(path)
 
 
+@lru_cache(maxsize=1)
 def _state():
+    """
+    (performances, table, market_lookup), built once per process.
+
+    The cache is what keeps every request fast: building this reads the
+    database, parses the Transfermarkt file and matches every name. Callers
+    must treat the result as read-only.
+    """
     # One goalkeeper, one name: FBref and StatsBomb spellings of the same
     # player are merged under the FBref name (see player_identity). The
     # name the source used stays in `source_name`.
@@ -120,32 +128,49 @@ def _state():
     return performances, table, market_lookup
 
 
+_COMPETITIONS_FILE = Path(__file__).resolve().parents[3] / "data" / "demo" / "competitions.csv"
+
+
+def _names_from(competitions: pd.DataFrame) -> dict:
+    return {
+        (int(row["competition_id"]), int(row["season_id"])): (row["competition_name"], row["season_name"])
+        for _, row in competitions.iterrows()
+    }
+
+
 @lru_cache(maxsize=1)
 def _competition_names() -> dict:
     """
     (competition_id, season_id) -> (competition_name, season_name).
 
-    Two sources, never made up: StatsBomb open-data's real catalogue (the
-    same source download_extended_data.py uses -- if the network call
-    fails, that part stays empty) and the synthetic IDs of the FBref
-    2024/25 leagues (`fbref_mapping.FBREF_COMPETITIONS`, the constant the
-    import uses -- never copied by hand here). Without this, any
-    `source="fbref"` row would show as "Unnamed competition".
+    Never made up. StatsBomb names come from the snapshot in
+    data/demo/competitions.csv and the synthetic IDs of the FBref 2024/25
+    leagues from `fbref_mapping.FBREF_COMPETITIONS`. The live StatsBomb
+    catalogue is only fetched when the data has a context the snapshot does
+    not know (e.g. a newly ingested competition), so the app does not
+    depend on the network to start. If that fetch fails, those contexts
+    show as "Unnamed competition", with no age.
     """
     lookup = {
         (competition_id, FBREF_SEASON_ID): (name, FBREF_SEASON_NAME)
         for competition_id, name in FBREF_COMPETITIONS.values()
     }
+    if _COMPETITIONS_FILE.exists():
+        lookup.update(_names_from(pd.read_csv(_COMPETITIONS_FILE, dtype={"season_name": str})))
 
-    try:
-        competitions = sb.competitions()
-    except Exception:
+    performances, _, _ = _state()
+    contexts = set(
+        performances[["competition_id", "season_id"]].drop_duplicates().itertuples(index=False, name=None)
+    )
+    if contexts <= lookup.keys():
         return lookup
 
-    for _, row in competitions.iterrows():
-        key = (int(row["competition_id"]), int(row["season_id"]))
-        lookup[key] = (row["competition_name"], row["season_name"])
-    return lookup
+    try:
+        catalogue = _names_from(sb.competitions())
+    except Exception as exc:  # noqa: BLE001
+        print(f"StatsBomb catalogue unavailable, some competitions stay unnamed: {exc}")
+        return lookup
+    return catalogue | lookup
 
 
 @lru_cache(maxsize=1)
@@ -167,6 +192,14 @@ def _context_names(competition_id: int, season_id: int) -> tuple:
     if names is None:
         return ("Unnamed competition", "Unnamed season")
     return names
+
+
+def _age_in_season(market, competition_id: int, season_id: int):
+    """Age in that season, or None if the player or the season is unknown."""
+    as_of = _season_reference_dates().get((competition_id, season_id))
+    if market is None or as_of is None:
+        return None
+    return calculate_age(market.get("date_of_birth"), as_of=as_of)
 
 
 def _save_pct_range(row):
@@ -265,10 +298,7 @@ def _match_input(row: pd.Series, market_lookup: dict) -> dict:
     calculate_age/season_reference_date.
     """
     market = market_lookup.get(row["player_name"] if "player_name" in row else row.name)
-    _, season_name = _context_names(int(row["competition_id"]), int(row["season_id"]))
-    age = None
-    if market is not None:
-        age = calculate_age(market.get("date_of_birth"), as_of=season_reference_date(season_name))
+    age = _age_in_season(market, int(row["competition_id"]), int(row["season_id"]))
     return {
         "save_pct": _clean(row.get("save_pct")),
         "sweeper_actions_p90": _clean(row.get("sweeper_actions_p90")),
@@ -336,9 +366,7 @@ def _row_to_dict(row: pd.Series, market_lookup: dict) -> dict:
         "seasonName": season_name,
         "minutes": _clean(row["minutes"]),
         "club": _clean(market.get("current_club_name")) if market is not None else None,
-        "age": calculate_age(market.get("date_of_birth"), as_of=season_reference_date(season_name))
-        if market is not None
-        else None,
+        "age": _age_in_season(market, competition_id, season_id),
         "marketValueEur": _clean(market.get("market_value_in_eur")) if market is not None else None,
         "metrics": _metrics_dict(row),
         # "statsbomb" (events) or "fbref" (aggregated statistics, 2024/25)
@@ -774,7 +802,10 @@ if _FRONTEND_DIST and os.path.isdir(_FRONTEND_DIST):
         # are; any other route belongs to React Router -> index.html.
         if full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not found")
-        candidate = os.path.join(_FRONTEND_DIST, full_path)
-        if full_path and os.path.isfile(candidate):
+        # Resolved first, so an encoded "../" can never reach a file outside
+        # the build folder.
+        root = Path(_FRONTEND_DIST).resolve()
+        candidate = (root / full_path).resolve()
+        if candidate.is_relative_to(root) and candidate.is_file():
             return FileResponse(candidate)
-        return FileResponse(os.path.join(_FRONTEND_DIST, "index.html"))
+        return FileResponse(root / "index.html")

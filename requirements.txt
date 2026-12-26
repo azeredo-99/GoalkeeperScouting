@@ -27,3 +27,5 @@ uvicorn[standard]>=0.52,<1
 
 # Development (not needed to run the application).
 pytest>=9.1,<10
+# Needed by fastapi.testclient (tests/test_api.py).
+httpx2>=2.18,<3

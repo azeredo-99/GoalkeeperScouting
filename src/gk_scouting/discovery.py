@@ -89,6 +89,9 @@ def enrich_with_market(
         as_of = None
         if season_reference_dates is not None:
             as_of = season_reference_dates.get((perf_row["competition_id"], perf_row["season_id"]))
+            if as_of is None:
+                # Unknown season: no age, rather than today's age.
+                return None
         return calculate_age(market_row.get("date_of_birth"), as_of=as_of)
 
     result = performances.copy()
