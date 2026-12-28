@@ -111,7 +111,7 @@ Minutes are computed from real lineup/substitution/red-card events, not estimate
 **Backend** — Python, FastAPI, PostgreSQL, SQLAlchemy, Alembic, pandas, [`statsbombpy`](https://pypi.org/project/statsbombpy/)
 **Frontend** — React 19, TypeScript, Vite
 **Data** — StatsBomb Open Data, FBref (2024/25 Shot Stopping only), Transfermarkt
-**Testing** — pytest (289 tests), TypeScript build checks
+**Testing** — pytest (330 tests), TypeScript build checks
 
 ## Dataset
 
