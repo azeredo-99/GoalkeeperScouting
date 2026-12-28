@@ -45,7 +45,7 @@ export function formatSaveRange(range: [number, number] | null | undefined): str
 }
 
 export const formatDistance = (v: number | null | undefined, empty = "N/A") =>
-  formatMetric(v, 1, " yd", empty);
+  formatMetric(v, 1, " m", empty);
 
 export function formatMarketValue(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "N/A";

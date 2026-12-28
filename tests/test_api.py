@@ -204,3 +204,23 @@ def test_site_never_serves_an_absolute_path(site):
     absolute = (folder / "secret.txt").as_posix().lstrip("/")
     assert "SECRET" not in client.get(f"/%2f{absolute}").text
     assert "SECRET" not in client.get(f"/{absolute}").text
+
+
+# --- units and labels ------------------------------------------------------
+
+def test_distances_are_served_in_metres(client):
+    raw = api.load_gk_performances()
+    row = raw[(raw["player_name"] == "Jan Oblak") & raw["avg_distance_from_goal"].notna()].iloc[0]
+    served = client.get("/api/players/Jan Oblak/performances").json()["performances"]
+    match = next(
+        p for p in served
+        if p["competitionId"] == row["competition_id"] and p["seasonId"] == row["season_id"]
+    )
+    assert match["metrics"]["sweeping"]["avgDistanceFromGoal"] == pytest.approx(row["avg_distance_from_goal"] * 0.9144)
+    assert match["metrics"]["distribution"]["avgPassLength"] == pytest.approx(row["avg_pass_length"] * 0.9144)
+
+
+def test_competition_names_are_never_repeated(client):
+    names = [c["name"] for c in client.get("/api/competitions").json()["competitions"]]
+    assert len(names) == len(set(names))
+    assert "Premier League" in names and "Premier League (FBref)" in names

@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 PREFERENCE_METRICS = {
     "save_pct": "Save %",
     "sweeper_actions_p90": "Sweeper actions /90",
-    "avg_distance_from_goal": "Average distance from goal",
+    "avg_distance_from_goal": "Average distance from goal (m)",
     "pass_success_pct": "Pass success %",
     "long_ball_pct": "Long ball %",
     "age": "Age",
@@ -84,14 +84,14 @@ def _profile(profile_id: str, name: str, description: str, *prefs: Preference) -
 
 # Three example profiles -- scouting presets, not objective ratings. The
 # minimum/maximum values are reasonable example thresholds for the domain
-# (percentages, yards, years, minutes, euros), not derived from any real
+# (percentages, metres, years, minutes, euros), not derived from any real
 # population -- the scout can adjust them.
 HIGH_LINE_SWEEPER = _profile(
     "high-line-sweeper",
     "High-Line Sweeper",
     "Goalkeeper suited to a high defensive line and possession-oriented team.",
     Preference("sweeper_actions_p90", enabled=True, weight=3.0, minimum=1.0),
-    Preference("avg_distance_from_goal", enabled=True, weight=2.5, minimum=15.0),
+    Preference("avg_distance_from_goal", enabled=True, weight=2.5, minimum=13.7),
     Preference("pass_success_pct", enabled=True, weight=1.5, minimum=75.0),
     Preference("save_pct", enabled=True, weight=1.0, minimum=60.0),
     Preference("long_ball_pct", enabled=False),

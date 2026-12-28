@@ -39,8 +39,8 @@ def format_rate_p90(value, empty: str = "N/A") -> str:
 
 
 def format_distance_m(value, empty: str = "N/A") -> str:
-    # StatsBomb coordinates are in yards (120x80 pitch).
-    return format_metric(value, "{:.1f}", " yd", empty)
+    # Values arrive already converted to metres (see gk_scouting.units).
+    return format_metric(value, "{:.1f}", " m", empty)
 
 
 def context_label(row) -> str:

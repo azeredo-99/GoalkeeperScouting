@@ -23,6 +23,7 @@ import streamlit as st
 import _bootstrap  # noqa: F401  (coloca src/ no sys.path)
 
 from gk_scouting.db.repository import load_gk_performances
+from gk_scouting.units import distances_in_metres
 from gk_scouting.market_data import get_goalkeepers
 from gk_scouting.player_matching import (
     create_name_index,
@@ -545,7 +546,7 @@ def load_data():
       que o Player Profile usa para o seletor de contexto (Fase 2).
     """
 
-    performances = load_gk_performances()
+    performances = distances_in_metres(load_gk_performances())
 
     if performances.empty:
         return (

@@ -316,7 +316,7 @@ export function ScoutingReport() {
         <MetricCard label="Pass success" value={formatPct(active.metrics.distribution.passSuccessPct)} hint="Percentage of passes completed successfully." />
         <MetricCard label="Total passes" value={formatCount(active.metrics.distribution.totalPasses)} hint="Total passes attempted." />
         <MetricCard label="Avg. pass length" value={formatDistance(active.metrics.distribution.avgPassLength)} hint="Average distance of each pass." />
-        <MetricCard label="Long ball %" value={formatPct(active.metrics.distribution.longBallPct)} hint="Percentage of passes longer than 40 yards (about 37 m)." />
+        <MetricCard label="Long ball %" value={formatPct(active.metrics.distribution.longBallPct)} hint="Percentage of passes longer than about 37 m (40 yards)." />
       </MetricGroup>
 
       {/* BENCHMARK */}

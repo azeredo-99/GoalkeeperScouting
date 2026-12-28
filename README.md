@@ -96,7 +96,7 @@ The Data Coverage page shows, per competition/season, how many goalkeepers the s
 - **Area dominance** — opponent crosses and high passes (set pieces included) that end in the keeper's penalty area while he is on the pitch, and how many he claimed or punched. Dropped catches and missed punches (outcome `Fail`) don't count as stops. Close to FBref's "crosses stopped %", but it also counts high balls not flagged as crosses, because keepers claim those too. Median across keepers with 1,800+ minutes: 6.7%.
 - **Distribution** — pass success %, average pass length, long-ball %
 
-**Units:** StatsBomb pitch coordinates are in yards (120 × 80), so every distance in the app (sweeper distance, pass length) is shown in yards; the long-ball threshold is 40 yards (about 37 m).
+**Units:** StatsBomb pitch coordinates are in yards (120 × 80), so distances are calculated and stored in yards and converted to metres once, when the app loads the data (`gk_scouting/units.py`). Every distance you see or set (sweeper distance, pass length, scouting-profile thresholds) is in metres; the long-ball threshold is 40 yards (about 37 m).
 
 **Penalties:** StatsBomb goals conceded and save % exclude all penalties (shoot-out and in-game), so the app labels them *non-penalty*. FBref `GA` includes penalties, and the app labels it that way.
 
@@ -111,7 +111,7 @@ Minutes are computed from real lineup/substitution/red-card events, not estimate
 **Backend** — Python, FastAPI, PostgreSQL, SQLAlchemy, Alembic, pandas, [`statsbombpy`](https://pypi.org/project/statsbombpy/)
 **Frontend** — React 19, TypeScript, Vite
 **Data** — StatsBomb Open Data, FBref (2024/25 Shot Stopping only), Transfermarkt
-**Testing** — pytest (330 tests), TypeScript build checks
+**Testing** — pytest (334 tests), TypeScript build checks
 
 ## Dataset
 

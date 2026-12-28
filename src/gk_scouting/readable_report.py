@@ -121,7 +121,7 @@ def build_scouting_report(table: pd.DataFrame, top_n: int = 5) -> str:
     categories = [
         ("save_pct", "Melhor eficácia de defesas", "% remates defendidos", True),
         ("sweeper_actions_p90", "Mais proativos a sair da baliza (estilo 'líbero')", "saídas/jogo", True),
-        ("avg_distance_from_goal", "Atuam mais longe da própria baliza", "metros", True),
+        ("avg_distance_from_goal", "Atuam mais longe da própria baliza", "jardas", True),
         ("pass_success_pct", "Melhor eficácia de passe", "% passes certos", True),
         ("long_ball_pct", "Mais dependentes de bola longa", "% bola longa", True),
     ]

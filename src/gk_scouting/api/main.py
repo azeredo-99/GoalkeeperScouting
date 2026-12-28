@@ -46,6 +46,7 @@ from gk_scouting.comparison import build_comparison_table
 from gk_scouting.data_coverage import build_coverage
 from gk_scouting.fbref_mapping import FBREF_COMPETITIONS, FBREF_SEASON_ID, FBREF_SEASON_NAME
 from gk_scouting.presentation import player_context_rows
+from gk_scouting.units import distances_in_metres
 from gk_scouting.scouting_profiles import (
     DEFAULT_PROFILES,
     PREFERENCE_METRICS,
@@ -97,7 +98,8 @@ def _state():
     # One goalkeeper, one name: FBref and StatsBomb spellings of the same
     # player are merged under the FBref name (see player_identity). The
     # name the source used stays in `source_name`.
-    performances = apply_aliases(load_gk_performances(), _load_aliases())
+    # Distances are stored in yards (StatsBomb pitch units) and shown in metres.
+    performances = distances_in_metres(apply_aliases(load_gk_performances(), _load_aliases()))
 
     market_df = get_goalkeepers()
     market_df = create_name_index(market_df)
@@ -409,6 +411,11 @@ def get_competitions():
     names_by_competition: dict[int, str] = {}
     for (competition_id, _season_id), (competition_name, _season_name) in _competition_names().items():
         names_by_competition.setdefault(competition_id, competition_name)
+    # The same league can come from both sources (Premier League 2015/16 from
+    # StatsBomb, 2024/25 from FBref): the FBref entries say so, so the list
+    # never shows two identical names.
+    for competition_id, name in FBREF_COMPETITIONS.values():
+        names_by_competition[competition_id] = f"{name} (FBref)"
 
     return {
         "competitions": [

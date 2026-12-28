@@ -139,9 +139,9 @@ export function DataCoverage() {
               <code>SoTA</code> (Shots on Target Against) only.
             </p>
             <p style={{ margin: 0 }}>
-              Player identity is currently based on name matching, not a stable ID — the same goalkeeper can appear
-              under a slightly different name spelling between sources (e.g. a full legal name in one, a shorter
-              common name in the other) and won't automatically be linked as the same person.
+              The same goalkeeper can be spelled differently in each source (a full legal name in StatsBomb, a
+              shorter common name in FBref). 22 such pairs are joined by a reviewed alias list, each with its
+              evidence, and shown under the FBref name; a pair the rules can't confirm stays as two players.
             </p>
           </div>
         </>

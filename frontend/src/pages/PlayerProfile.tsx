@@ -361,7 +361,7 @@ export function PlayerProfile() {
         <MetricCard
           label="Long ball %"
           value={formatPct(active.metrics.distribution.longBallPct)}
-          hint="Percentage of passes longer than 40 yards (about 37 m)."
+          hint="Percentage of passes longer than about 37 m (40 yards)."
         />
       </MetricGroup>
 
